@@ -1,0 +1,31 @@
+{
+  "description": "Portable regex mapping from Antigravity / Gemini CLI modelName (case-insensitive) to policy preset",
+  "mappings": [
+    {
+      "pattern": "neon",
+      "preset": "Neon",
+      "note": "Matches gemini-4-neon-(low|medium|high|xhigh) and gemini-pro-orchestrator-neon"
+    },
+    {
+      "pattern": "hydrogen",
+      "preset": "Hydrogen",
+      "note": "Matches gemini-4-hydrogen-(low|medium|high|xhigh)"
+    },
+    {
+      "pattern": "argon|orchestrator-g1",
+      "preset": "Argon",
+      "note": "Matches gemini-4-argon-(low|medium|high) and gemini-pro-orchestrator-g1-pro"
+    },
+    {
+      "pattern": "carbon|flash",
+      "preset": "Carbon",
+      "note": "Matches gemini-4-carbon-* and gemini-3.8-flash-(low|medium|high)"
+    },
+    {
+      "pattern": "claude|gpt",
+      "preset": "Neon",
+      "note": "Matches claude-opus-*, claude-sonnet-*, and gpt-* models running inside Antigravity"
+    }
+  ],
+  "default": "Argon"
+}
