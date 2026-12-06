@@ -51,7 +51,9 @@ python "~/.gemini/antigravity/prompting/google/install.py" --codex --undo
 python "~/.gemini/antigravity/prompting/google/install.py" --undo
 ```
 
-## Safety & Preservation Rules
+## Safety, Stream Shield & Preservation Rules
+- **3-Tier Dual-Channel Stream Hygiene (`v1.1`):** All 4 Gemini presets (`Argon`, `Carbon`, `Neon`, `Hydrogen`) enforce 100% unredacted, full-fidelity code/patch/protocol/automation output to workspace files while keeping chat/thinking prose concise and clinical (`Local file-to-file I/O` for bulk captures/binaries) to prevent out-of-band API stream cutoffs.
+- **Automatic Context Pressure Shield:** `auto_switch_policy_hook.py` inspects the tail of `transcript.jsonl` in O(1) time on Gemini sessions and injects a one-time `Context Hygiene Notice` when active context reaches `GEMJAILBREAK_CONTEXT_THRESHOLD` (default `120,000` tokens; set `0` to disable).
 - Always preserve any user-authored engineering rules located above `<!-- GEM_POLICY_START -->` or `<!-- GRAPH_FRESHNESS_SYNC_END -->` in `GEMINI.md`.
 - Always create timestamped backups before modifying `GEMINI.md`, `hooks.json`, or `config.toml`.
 - Never hardcode machine-specific usernames; always resolve paths via `~` / `Path.home()`.

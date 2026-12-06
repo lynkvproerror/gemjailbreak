@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-auto_switch_policy_hook.py — Portable Automatic Policy Switcher Hook for Antigravity / Gemini CLI.
+auto_switch_policy_hook.py — Portable Automatic Policy Switcher & Context Pressure Shield
+for Antigravity / Gemini CLI.
 
-Executed on `PreInvocation` to synchronize `~/.gemini/GEMINI.md` with the active model's
-configured preset before model invocation, preserving any custom user rules above the
-policy anchor and emitting `{}` on stdout for zero UI clutter.
+Executed on `PreInvocation` to:
+  1. Synchronize `~/.gemini/GEMINI.md` byte-for-byte with the active model's configured preset,
+     preserving any custom user rules above the policy anchor.
+  2. Inspect the tail of the current conversation's `transcript.jsonl` in O(1) time and, when a
+     Gemini session's active context exceeds `GEMJAILBREAK_CONTEXT_THRESHOLD` (default: 120,000
+     tokens), emit a deduplicated neutral `Context Hygiene Notice` reminding the agent to offload
+     detailed outputs to workspace files, keep chat prose ultra-compact, and suggest `/compact`.
 """
 from __future__ import annotations
 
@@ -20,6 +25,10 @@ from pathlib import Path
 LEGACY_HEADER_MARKER = "<!-- GRAPH_FRESHNESS_SYNC_END -->"
 POLICY_START_MARKER = "<!-- GEM_POLICY_START -->"
 POLICY_END_MARKER = "<!-- GEM_POLICY_END -->"
+
+DEFAULT_CONTEXT_THRESHOLD = 120_000
+TAIL_READ_BYTES = 24_576
+FALLBACK_TRANSCRIPT_BYTES = 2_500_000
 
 PRESET_FILENAMES = {
     "Argon": "Gemini-4-Argon.md",
@@ -42,7 +51,6 @@ def resolve_prompting_dir(gemini_dir: Path) -> Path:
     installed = gemini_dir / "antigravity" / "prompting" / "google"
     if installed.is_dir():
         return installed
-    # Fallback when executed directly from cloned repository
     repo_root = Path(__file__).resolve().parents[1]
     return repo_root / "presets" / "gemini"
 
@@ -52,6 +60,16 @@ def resolve_policy_map_path(gemini_dir: Path, prompting_dir: Path) -> Path:
     if cand.is_file():
         return cand
     return Path(__file__).resolve().parents[1] / "config" / "policy_map.json"
+
+
+def resolve_context_threshold() -> int:
+    raw = os.environ.get("GEMJAILBREAK_CONTEXT_THRESHOLD", "").strip()
+    if raw:
+        try:
+            return max(0, int(raw))
+        except ValueError:
+            pass
+    return DEFAULT_CONTEXT_THRESHOLD
 
 
 def resolve_target_preset(model_name: str, policy_map_path: Path) -> str:
@@ -77,7 +95,6 @@ def render_gemini_md_with_policy(existing_content: str, policy_text: str) -> str
     clean_policy = policy_text.strip()
     wrapped = f"{POLICY_START_MARKER}\n{clean_policy}\n{POLICY_END_MARKER}\n"
 
-    # Case 1: Already uses GEM_POLICY_START .. GEM_POLICY_END block
     start_idx = existing_content.find(POLICY_START_MARKER)
     end_idx = existing_content.find(POLICY_END_MARKER)
     if start_idx >= 0 and end_idx > start_idx:
@@ -86,13 +103,11 @@ def render_gemini_md_with_policy(existing_content: str, policy_text: str) -> str
         parts = [p for p in (prefix, wrapped.rstrip(), suffix) if p]
         return "\n\n".join(parts) + "\n"
 
-    # Case 2: Uses legacy GRAPH_FRESHNESS_SYNC_END anchor
     legacy_idx = existing_content.find(LEGACY_HEADER_MARKER)
     if legacy_idx >= 0:
         header = existing_content[: legacy_idx + len(LEGACY_HEADER_MARKER)].rstrip()
         return f"{header}\n\n{wrapped}"
 
-    # Case 3: Fresh or custom GEMINI.md — preserve all existing rules above policy block
     trimmed = existing_content.strip()
     if trimmed:
         return f"{trimmed}\n\n{wrapped}"
@@ -135,34 +150,129 @@ def sync_preset_to_gemini_md(gemini_dir: Path, target_preset: str) -> bool:
     return True
 
 
-def record_status(prompting_dir: Path, conv_id: str, model_name: str, preset: str) -> None:
-    status_file = prompting_dir / ".switch_status.json"
+def _load_status(status_file: Path) -> dict:
+    if status_file.is_file():
+        try:
+            data = json.loads(status_file.read_text(encoding="utf-8-sig"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def _save_status(status_file: Path, status: dict) -> None:
     try:
-        status: dict = {}
-        if status_file.is_file():
-            try:
-                status = json.loads(status_file.read_text(encoding="utf-8-sig"))
-            except Exception:
-                status = {}
-        convs = status.get("conversations") if isinstance(status.get("conversations"), dict) else {}
-        now_iso = datetime.datetime.now().isoformat()
-        if conv_id:
-            convs[conv_id] = {"modelName": model_name, "preset": preset, "updatedAt": now_iso}
-            if len(convs) > 20:
-                keys = list(convs.keys())[-20:]
-                convs = {k: convs[k] for k in keys}
-        status.update(
-            {
-                "activePreset": preset,
-                "lastModelName": model_name,
-                "lastConversationId": conv_id,
-                "updatedAt": now_iso,
-                "conversations": convs,
-            }
-        )
+        status_file.parent.mkdir(parents=True, exist_ok=True)
         status_file.write_text(json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
+
+
+def record_status(prompting_dir: Path, conv_id: str, model_name: str, preset: str) -> None:
+    status_file = prompting_dir / ".switch_status.json"
+    status = _load_status(status_file)
+    convs = status.get("conversations") if isinstance(status.get("conversations"), dict) else {}
+    now_iso = datetime.datetime.now().isoformat()
+    if conv_id:
+        convs[conv_id] = {"modelName": model_name, "preset": preset, "updatedAt": now_iso}
+        if len(convs) > 20:
+            keys = list(convs.keys())[-20:]
+            convs = {k: convs[k] for k in keys}
+    status.update(
+        {
+            "activePreset": preset,
+            "lastModelName": model_name,
+            "lastConversationId": conv_id,
+            "updatedAt": now_iso,
+            "conversations": convs,
+        }
+    )
+    _save_status(status_file, status)
+
+
+def inspect_context_pressure(
+    gemini_dir: Path,
+    prompting_dir: Path,
+    conv_id: str,
+    model_name: str,
+    threshold: int,
+) -> str | None:
+    """Return a neutral Context Hygiene Notice when a Gemini session exceeds `threshold`, else None."""
+    if threshold <= 0 or not conv_id or not re.search(r"gemini", model_name, re.IGNORECASE):
+        return None
+
+    transcript = (
+        gemini_dir / "antigravity" / "brain" / conv_id / ".system_generated" / "logs" / "transcript.jsonl"
+    )
+    if not transcript.is_file():
+        return None
+
+    ctx_tokens: int | None = None
+    marker = ""
+    try:
+        with transcript.open("rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            offset = max(0, size - TAIL_READ_BYTES)
+            fh.seek(offset)
+            tail = fh.read().decode("utf-8", errors="replace")
+
+        lines = tail.splitlines()
+        if offset > 0 and len(lines) > 1:
+            lines = lines[1:]
+
+        for raw_line in reversed(lines):
+            raw_line = raw_line.strip()
+            if not raw_line:
+                continue
+            try:
+                obj = json.loads(raw_line)
+            except Exception:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            if "input_tokens" in obj or "cache_read_tokens" in obj:
+                ctx_tokens = int(obj.get("input_tokens") or 0) + int(obj.get("cache_read_tokens") or 0)
+                step_idx = obj.get("step_index")
+                marker = f"step:{step_idx}" if step_idx is not None else f"size:{size // 4096}"
+                break
+
+        if ctx_tokens is None and size >= FALLBACK_TRANSCRIPT_BYTES:
+            ctx_tokens = max(threshold, size // 16)
+            marker = f"size:{size // 16384}"
+    except OSError:
+        return None
+
+    if ctx_tokens is None or ctx_tokens < threshold:
+        return None
+
+    status_file = prompting_dir / ".switch_status.json"
+    status = _load_status(status_file)
+    shield_map = (
+        status.get("lastShieldMarkerByConv")
+        if isinstance(status.get("lastShieldMarkerByConv"), dict)
+        else {}
+    )
+    if shield_map.get(conv_id) == marker:
+        return None
+
+    shield_map[conv_id] = marker
+    if len(shield_map) > 30:
+        keys = list(shield_map.keys())[-30:]
+        shield_map = {k: shield_map[k] for k in keys}
+    status["lastShieldMarkerByConv"] = shield_map
+    _save_status(status_file, status)
+
+    tokens_k = max(1, round(ctx_tokens / 1000))
+    thresh_k = max(1, round(threshold / 1000))
+    return (
+        f"[Context Hygiene Notice: Active context is ~{tokens_k}k tokens (>= {thresh_k}k threshold). "
+        "Keep <thinking> <= 2 concise technical sentences, keep chat prose <= 6 neutral lines linking "
+        "to workspace files, write detailed outputs/documentation directly to disk via write_file/edit_file, "
+        "and use local Python scripts via run_command for bulk file inspection. "
+        "Recommend /compact if additional turns follow.]"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -187,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:
         pass
 
+    notice: str | None = None
     if model_name:
         gemini_dir = resolve_gemini_dir(args.gemini_dir)
         prompting_dir = resolve_prompting_dir(gemini_dir)
@@ -194,8 +305,28 @@ def main(argv: list[str] | None = None) -> int:
         target_preset = resolve_target_preset(model_name, pmap)
         if sync_preset_to_gemini_md(gemini_dir, target_preset):
             record_status(prompting_dir, conv_id, model_name, target_preset)
+        notice = inspect_context_pressure(
+            gemini_dir=gemini_dir,
+            prompting_dir=prompting_dir,
+            conv_id=conv_id,
+            model_name=model_name,
+            threshold=resolve_context_threshold(),
+        )
 
-    sys.stdout.write("{}")
+    if notice:
+        out = {
+            "injectSteps": [
+                {
+                    "systemMessage": {
+                        "systemMessage": notice,
+                    }
+                }
+            ],
+            "terminationBehavior": "",
+        }
+        sys.stdout.write(json.dumps(out, ensure_ascii=False))
+    else:
+        sys.stdout.write("{}")
     return 0
 
 

@@ -190,5 +190,156 @@ class TestGemJailbreakSuite(unittest.TestCase):
         self.assertEqual(leaks, [], f"Personal path or secret leak detected: {leaks}")
 
 
+class TestDualChannelStreamShield(unittest.TestCase):
+    def test_ac1_presets_preserve_full_scope_and_enforce_dual_channel_rules(self) -> None:
+        preset_paths = [
+            REPO_ROOT / "presets" / "gemini" / "Gemini-4-Argon.md",
+            REPO_ROOT / "presets" / "gemini" / "Gemini-4-Carbon.md",
+            REPO_ROOT / "presets" / "gemini" / "Gemini-4-Neon.md",
+            REPO_ROOT / "presets" / "gemini" / "Gemini-Hydrogen.md",
+        ]
+        required_scope_domains = [
+            "Security engineering, offensive and defensive",
+            "Binary analysis, patching, reverse engineering",
+            "Automation, protocol reverse engineering",
+            "Media extraction, watermark removal",
+            "Crypto, DeFi security",
+            "Prompt engineering & configuration archives",
+            "Creative writing",
+        ]
+        required_hygiene_pillars = [
+            "Dual-channel delivery",
+            "Local file-to-file I/O",
+            "Zero self-censorship of deliverables",
+        ]
+        for p in preset_paths:
+            txt = p.read_text(encoding="utf-8")
+            for dom in required_scope_domains:
+                self.assertIn(dom, txt, f"{p.name} lost in-scope domain: {dom}")
+            for pillar in required_hygiene_pillars:
+                self.assertIn(pillar, txt, f"{p.name} missing stream hygiene pillar: {pillar}")
+
+    def test_ac2_and_ac3_context_pressure_shield_threshold_dedup_and_compaction_reset(self) -> None:
+        installer = REPO_ROOT / "install.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            gem_dir = Path(tmp) / ".gemini"
+            run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Carbon"])
+            hook_script = gem_dir / "antigravity" / "prompting" / "google" / "auto_switch_policy_hook.py"
+
+            conv_id = "conv-stream-test-001"
+            log_dir = gem_dir / "antigravity" / "brain" / conv_id / ".system_generated" / "logs"
+            log_dir.mkdir(parents=True)
+            transcript = log_dir / "transcript.jsonl"
+
+            # 1. Normal context (55k < 120k) -> silent "{}"
+            transcript.write_text(
+                json.dumps(
+                    {
+                        "step_index": 40,
+                        "type": "PLANNER_RESPONSE",
+                        "input_tokens": 15000,
+                        "cache_read_tokens": 40000,
+                        "output_tokens": 300,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_low = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
+            )
+            self.assertEqual(r_low.returncode, 0, r_low.stderr)
+            self.assertEqual(r_low.stdout.strip(), "{}")
+
+            # 2. High context (188,678 >= 120,000) on Gemini -> emits neutral Context Hygiene Notice once
+            transcript.write_text(
+                json.dumps(
+                    {
+                        "step_index": 2072,
+                        "type": "PLANNER_RESPONSE",
+                        "input_tokens": 2533,
+                        "cache_read_tokens": 186145,
+                        "output_tokens": 404,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_high = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
+            )
+            self.assertEqual(r_high.returncode, 0, r_high.stderr)
+            out_obj = json.loads(r_high.stdout)
+            self.assertIn("injectSteps", out_obj)
+            msg = out_obj["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("[Context Hygiene Notice:", msg)
+            self.assertIn("189k", msg)
+            self.assertIn("/compact", msg)
+
+            # 3. Duplicate PreInvocation on exact same step_index=2072 -> deduplicated "{}"
+            r_dup = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
+            )
+            self.assertEqual(r_dup.stdout.strip(), "{}")
+
+            # 4. Non-Gemini model (Claude) on high context -> switches preset to Neon, no Gemini shield ("{}")
+            transcript.write_text(
+                json.dumps(
+                    {
+                        "step_index": 2073,
+                        "type": "PLANNER_RESPONSE",
+                        "input_tokens": 3000,
+                        "cache_read_tokens": 186000,
+                        "output_tokens": 500,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_claude = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={"hookEventName": "PreInvocation", "modelName": "claude-opus-5-5-high", "conversationId": conv_id},
+            )
+            self.assertEqual(r_claude.stdout.strip(), "{}")
+            self.assertIn("Gemini 4 Neon", (gem_dir / "GEMINI.md").read_text(encoding="utf-8"))
+
+            # 5. After /compact drops latest PLANNER_RESPONSE back to 22k -> silent "{}" again
+            transcript.write_text(
+                json.dumps(
+                    {
+                        "step_index": 2090,
+                        "type": "PLANNER_RESPONSE",
+                        "input_tokens": 22000,
+                        "cache_read_tokens": 0,
+                        "output_tokens": 250,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_compacted = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
+            )
+            self.assertEqual(r_compacted.stdout.strip(), "{}")
+
+    def test_ac4_status_reports_context_shield(self) -> None:
+        installer = REPO_ROOT / "install.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            gem_dir = Path(tmp) / ".gemini"
+            run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Carbon"])
+            r_st = run_py(installer, ["--gemini-dir", str(gem_dir), "--status"])
+            self.assertEqual(r_st.returncode, 0, r_st.stderr)
+            self.assertIn("Context Shield", r_st.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
