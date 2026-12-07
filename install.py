@@ -212,7 +212,12 @@ def cmd_status(gemini_dir: Path, codex_dir: Path) -> int:
     print(f"Active Preset     : {active_preset}")
     print(f"Auto-Switch Hook  : {'ENABLED' if hook_active else 'DISABLED'}")
     shield_thresh = hook_mod.resolve_context_threshold()
-    shield_state = f"ENABLED (threshold: {shield_thresh:,} tokens)" if (hook_active and shield_thresh > 0) else "DISABLED"
+    if not hook_active:
+        shield_state = "DISABLED"
+    elif shield_thresh > 0:
+        shield_state = f"ENABLED (threshold: {shield_thresh:,} tokens, episode-latched)"
+    else:
+        shield_state = "SILENT (0-token default; set GEMJAILBREAK_CONTEXT_THRESHOLD=120000 to enable)"
     print(f"Context Shield    : {shield_state}")
     print(f"Agent Skill       : {'INSTALLED' if skill_md.is_file() else 'NOT INSTALLED'}")
 

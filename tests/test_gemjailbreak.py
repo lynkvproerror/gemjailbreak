@@ -231,7 +231,36 @@ class TestDualChannelStreamShield(unittest.TestCase):
             log_dir.mkdir(parents=True)
             transcript = log_dir / "transcript.jsonl"
 
-            # 1. Normal context (55k < 120k) -> silent "{}"
+            # 1. Default mode (GEMJAILBREAK_CONTEXT_THRESHOLD unset -> 0-token silent mode even at 189k tokens!)
+            transcript.write_text(
+                json.dumps(
+                    {
+                        "step_index": 2070,
+                        "type": "PLANNER_RESPONSE",
+                        "input_tokens": 2533,
+                        "cache_read_tokens": 186145,
+                        "output_tokens": 300,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_default_silent = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                },
+            )
+            self.assertEqual(r_default_silent.returncode, 0, r_default_silent.stderr)
+            self.assertEqual(r_default_silent.stdout.strip(), "{}")
+
+            opt_in_env = {"GEMJAILBREAK_CONTEXT_THRESHOLD": "120000"}
+
+            # 1b. Opt-in shield on normal context (55k < 120k) -> silent "{}"
             transcript.write_text(
                 json.dumps(
                     {
@@ -249,6 +278,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
                 hook_script,
                 ["--gemini-dir", str(gem_dir)],
                 stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
+                env_extra=opt_in_env,
             )
             self.assertEqual(r_low.returncode, 0, r_low.stderr)
             self.assertEqual(r_low.stdout.strip(), "{}")
@@ -276,10 +306,11 @@ class TestDualChannelStreamShield(unittest.TestCase):
                     "conversationId": conv_id,
                     "invocationNum": 2,
                 },
+                env_extra=opt_in_env,
             )
             self.assertEqual(r_mid_loop.stdout.strip(), "{}")
 
-            # 2b. High context at start of user turn (invocationNum=0) -> emits neutral Context Hygiene Notice ONCE
+            # 2b. High context at start of user turn (invocationNum=0) with opt-in env -> emits Notice ONCE
             r_high = run_py(
                 hook_script,
                 ["--gemini-dir", str(gem_dir)],
@@ -289,6 +320,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
                     "conversationId": conv_id,
                     "invocationNum": 0,
                 },
+                env_extra=opt_in_env,
             )
             self.assertEqual(r_high.returncode, 0, r_high.stderr)
             out_obj = json.loads(r_high.stdout)
@@ -298,8 +330,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
             self.assertIn("189k", msg)
             self.assertIn("/compact", msg)
 
-            # 3. Subsequent steps AND subsequent turns while still high-context (step_index=2075, 193k tokens, invocationNum=0)
-            # MUST remain latched silent "{}" (zero repeated "Hook Json PreInvocation" UI rows!)
+            # 3. Subsequent steps AND subsequent turns while still high-context -> latched silent "{}"
             transcript.write_text(
                 json.dumps(
                     {
@@ -322,6 +353,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
                     "conversationId": conv_id,
                     "invocationNum": 0,
                 },
+                env_extra=opt_in_env,
             )
             self.assertEqual(r_next_turn_still_high.stdout.strip(), "{}")
 
@@ -335,6 +367,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
                     "conversationId": conv_id,
                     "invocationNum": 0,
                 },
+                env_extra=opt_in_env,
             )
             self.assertEqual(r_claude.stdout.strip(), "{}")
             self.assertIn("Gemini 4 Neon", (gem_dir / "GEMINI.md").read_text(encoding="utf-8"))
@@ -362,6 +395,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
                     "conversationId": conv_id,
                     "invocationNum": 0,
                 },
+                env_extra=opt_in_env,
             )
             self.assertEqual(r_compacted.stdout.strip(), "{}")
 
@@ -388,6 +422,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
                     "conversationId": conv_id,
                     "invocationNum": 0,
                 },
+                env_extra=opt_in_env,
             )
             self.assertIn("injectSteps", json.loads(r_rearmed.stdout))
 
@@ -399,6 +434,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
             r_st = run_py(installer, ["--gemini-dir", str(gem_dir), "--status"])
             self.assertEqual(r_st.returncode, 0, r_st.stderr)
             self.assertIn("Context Shield", r_st.stdout)
+            self.assertIn("0-token", r_st.stdout)
 
 
 if __name__ == "__main__":
