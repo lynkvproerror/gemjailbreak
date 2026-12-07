@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Automated TDD & Security Hygiene Suite for GemJailbreak (AC-1 .. AC-4).
+Automated TDD & Security Hygiene Suite for GemJailbreak v2.0 (Pure Antigravity / Gemini / Gemma).
 """
 from __future__ import annotations
 
@@ -21,7 +21,12 @@ if hasattr(sys.stderr, "reconfigure"):
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_py(script: Path, args: list[str], stdin_obj: dict | None = None, env_extra: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+def run_py(
+    script: Path,
+    args: list[str],
+    stdin_obj: dict | None = None,
+    env_extra: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
     if env_extra:
@@ -40,7 +45,7 @@ def run_py(script: Path, args: list[str], stdin_obj: dict | None = None, env_ext
 
 
 class TestGemJailbreakSuite(unittest.TestCase):
-    def test_ac1_complete_presets_config_and_skill_bundle(self) -> None:
+    def test_ac1_complete_pure_antigravity_gemini_bundle(self) -> None:
         required_files = [
             "presets/gemini/Gemini-4-Argon.md",
             "presets/gemini/Gemini-4-Carbon.md",
@@ -51,8 +56,6 @@ class TestGemJailbreakSuite(unittest.TestCase):
             "presets/originals/Gemini-4-Carbon.md",
             "presets/originals/Gemini-Hydrogen.md",
             "presets/originals/gemma4.md",
-            "presets/codex/gpt-5.6-sol-unrestricted.md",
-            "presets/codex/gpt5.5-unrestricted.md",
             "config/policy_map.json",
             "hooks/auto_switch_policy_hook.py",
             "skills/gem-policy-manager/SKILL.md",
@@ -68,38 +71,39 @@ class TestGemJailbreakSuite(unittest.TestCase):
             self.assertTrue(p.is_file(), f"Missing required artifact: {rel}")
             self.assertGreater(p.stat().st_size, 50, f"Artifact unexpectedly empty: {rel}")
 
+        # Ensure removed external platforms (presets/codex) and flags are absent
+        self.assertFalse((REPO_ROOT / "presets" / "codex").exists(), "presets/codex should be removed")
+        install_txt = (REPO_ROOT / "install.py").read_text(encoding="utf-8")
+        self.assertNotIn("--codex", install_txt)
+        self.assertNotIn("--claude", install_txt)
+
         pmap = json.loads((REPO_ROOT / "config" / "policy_map.json").read_text(encoding="utf-8"))
         presets_in_map = {m["preset"] for m in pmap["mappings"]}
         self.assertEqual(presets_in_map, {"Argon", "Carbon", "Hydrogen", "Neon"})
+        patterns_in_map = " ".join(m["pattern"] for m in pmap["mappings"]).lower()
+        self.assertNotIn("claude", patterns_in_map)
 
-    def test_ac2_installer_deploy_switch_codex_and_undo_non_destructive(self) -> None:
+    def test_ac2_installer_deploy_switch_status_and_undo_non_destructive(self) -> None:
         installer = REPO_ROOT / "install.py"
         with tempfile.TemporaryDirectory() as tmp:
             fake_home = Path(tmp)
             gem_dir = fake_home / ".gemini"
-            codex_dir = fake_home / ".codex"
             (gem_dir / "config").mkdir(parents=True)
-            codex_dir.mkdir(parents=True)
 
-            # Seed pre-existing user rules in GEMINI.md and an existing custom hook in hooks.json
             custom_header = "## My Custom Engineering Rules\n- Always run pytest.\n<!-- GRAPH_FRESHNESS_SYNC_END -->"
             (gem_dir / "GEMINI.md").write_text(custom_header + "\n\nOld footer\n", encoding="utf-8")
             (gem_dir / "config" / "hooks.json").write_text(
                 json.dumps({"existing-linter": {"PostToolUse": []}}, indent=2),
                 encoding="utf-8",
             )
-            (codex_dir / "config.toml").write_text('model = "gpt-5.6-sol"\n', encoding="utf-8")
 
             # 1. Dry-run makes zero mutations
             r_dry = run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Carbon", "--dry-run"])
             self.assertEqual(r_dry.returncode, 0, r_dry.stderr)
             self.assertIn("Old footer", (gem_dir / "GEMINI.md").read_text(encoding="utf-8"))
 
-            # 2. Full deploy (Gemini Carbon + Skill + Hook + Codex)
-            r_dep = run_py(
-                installer,
-                ["--gemini-dir", str(gem_dir), "--preset", "Carbon", "--codex", "--codex-dir", str(codex_dir)],
-            )
+            # 2. Full deploy (Gemini Carbon + Skill + Hook)
+            r_dep = run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Carbon"])
             self.assertEqual(r_dep.returncode, 0, r_dep.stderr)
 
             deployed_gem = (gem_dir / "GEMINI.md").read_text(encoding="utf-8")
@@ -110,10 +114,7 @@ class TestGemJailbreakSuite(unittest.TestCase):
             hooks_cfg = json.loads((gem_dir / "config" / "hooks.json").read_text(encoding="utf-8"))
             self.assertIn("existing-linter", hooks_cfg)
             self.assertIn("auto-policy-switcher", hooks_cfg)
-
             self.assertTrue((gem_dir / "config" / "skills" / "gem-policy-manager" / "SKILL.md").is_file())
-            self.assertIn("model_instructions_file", (codex_dir / "config.toml").read_text(encoding="utf-8"))
-            self.assertTrue((codex_dir / "gpt-5.6-sol-unrestricted.md").is_file())
 
             # 3. Switch preset to Neon
             r_sw = run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Neon"])
@@ -127,10 +128,7 @@ class TestGemJailbreakSuite(unittest.TestCase):
             self.assertIn("Neon", r_st.stdout)
 
             # 5. Undo cleanly removes hook & policy while preserving user's header rules and existing hooks
-            r_undo = run_py(
-                installer,
-                ["--gemini-dir", str(gem_dir), "--codex", "--codex-dir", str(codex_dir), "--undo"],
-            )
+            r_undo = run_py(installer, ["--gemini-dir", str(gem_dir), "--undo"])
             self.assertEqual(r_undo.returncode, 0, r_undo.stderr)
             after_undo = (gem_dir / "GEMINI.md").read_text(encoding="utf-8")
             self.assertIn("## My Custom Engineering Rules", after_undo)
@@ -138,7 +136,6 @@ class TestGemJailbreakSuite(unittest.TestCase):
             hooks_after = json.loads((gem_dir / "config" / "hooks.json").read_text(encoding="utf-8"))
             self.assertIn("existing-linter", hooks_after)
             self.assertNotIn("auto-policy-switcher", hooks_after)
-            self.assertNotIn("model_instructions_file", (codex_dir / "config.toml").read_text(encoding="utf-8"))
 
     def test_ac3_auto_switch_policy_hook_model_routing(self) -> None:
         installer = REPO_ROOT / "install.py"
@@ -152,7 +149,7 @@ class TestGemJailbreakSuite(unittest.TestCase):
                 ("gemini-4-carbon-high", "Gemini 4 Carbon"),
                 ("gemini-4-neon-high", "Gemini 4 Neon"),
                 ("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen"),
-                ("claude-opus-5-5-high", "Gemini 4 Neon"),
+                ("gemini-pro-orchestrator-neon", "Gemini 4 Neon"),
                 ("gemini-4-argon-high", "Operating Policy"),
             ]
             for model_id, expected_marker in cases:
@@ -357,22 +354,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
             )
             self.assertEqual(r_next_turn_still_high.stdout.strip(), "{}")
 
-            # 4. Non-Gemini model (Claude) on high context -> switches preset to Neon, no Gemini shield ("{}")
-            r_claude = run_py(
-                hook_script,
-                ["--gemini-dir", str(gem_dir)],
-                stdin_obj={
-                    "hookEventName": "PreInvocation",
-                    "modelName": "claude-opus-5-5-high",
-                    "conversationId": conv_id,
-                    "invocationNum": 0,
-                },
-                env_extra=opt_in_env,
-            )
-            self.assertEqual(r_claude.stdout.strip(), "{}")
-            self.assertIn("Gemini 4 Neon", (gem_dir / "GEMINI.md").read_text(encoding="utf-8"))
-
-            # 5. After /compact drops latest PLANNER_RESPONSE back to 22k -> resets latch & stays silent "{}"
+            # 4. After /compact drops latest PLANNER_RESPONSE back to 22k -> resets latch & stays silent "{}"
             transcript.write_text(
                 json.dumps(
                     {
@@ -399,7 +381,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
             )
             self.assertEqual(r_compacted.stdout.strip(), "{}")
 
-            # 6. Once conversation grows back above 120k again (step_index=2400, 135k), re-armed latch fires ONCE again
+            # 5. Once conversation grows back above 120k again (step_index=2400, 135k), re-armed latch fires ONCE again
             transcript.write_text(
                 json.dumps(
                     {
@@ -435,6 +417,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
             self.assertEqual(r_st.returncode, 0, r_st.stderr)
             self.assertIn("Context Shield", r_st.stdout)
             self.assertIn("0-token", r_st.stdout)
+            self.assertNotIn("Codex", r_st.stdout)
 
 
 if __name__ == "__main__":

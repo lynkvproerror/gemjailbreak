@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-GemJailbreak — Cross-Platform Installer, Preset Switcher & Backup Manager.
+GemJailbreak — Cross-Platform Installer, Preset Switcher & Backup Manager for Google Antigravity & Gemini.
 
 Supports:
-  - Google Antigravity & Gemini CLI (`~/.gemini/GEMINI.md` + `PreInvocation` auto-hook + `gem-policy-manager` skill)
-  - OpenAI Codex CLI (`~/.codex/config.toml` + `gpt-5.6-sol-unrestricted.md` / `gpt5.5-unrestricted.md`)
-  - Claude Code Skill installation (`~/.claude/skills/gem-policy-manager`)
+  - Google Antigravity & Gemini CLI (`~/.gemini/GEMINI.md` + `PreInvocation` 0-token auto-hook + `gem-policy-manager` skill)
+  - Local Ollama Gemma 4 26B (`gemma4.md` Modelfile)
 
 Usage:
   python install.py                           # Deploy presets + auto-hook + skill (default preset: Argon)
   python install.py --preset Carbon           # Deploy / switch active preset to Carbon
-  python install.py --codex                   # Also deploy Codex CLI gpt-5.6-sol preset
-  python install.py --status                  # Inspect active preset, hook, skill, and Codex status
+  python install.py --status                  # Inspect active preset, hook, shield, and skill status
   python install.py --undo                    # Cleanly remove injected policy & hook while keeping user rules
   python install.py --backup-only             # Backup existing configs without modifying anything
   python install.py --dry-run                 # Preview planned actions without writing to disk
@@ -22,7 +20,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import re
 import shutil
 import sys
 from pathlib import Path
@@ -42,11 +39,6 @@ if str(REPO_ROOT) not in sys.path:
 import auto_switch_policy_hook as hook_mod  # noqa: E402
 
 VALID_PRESETS = ("Argon", "Carbon", "Hydrogen", "Neon")
-CODEX_CONFIG_KEY = "model_instructions_file"
-CODEX_FILES = {
-    "5.6": "gpt-5.6-sol-unrestricted.md",
-    "5.5": "gpt5.5-unrestricted.md",
-}
 
 
 def resolve_source_dirs() -> dict[str, Path]:
@@ -55,7 +47,6 @@ def resolve_source_dirs() -> dict[str, Path]:
         return {
             "gemini_presets": REPO_ROOT / "presets" / "gemini",
             "originals": REPO_ROOT / "presets" / "originals",
-            "codex_presets": REPO_ROOT / "presets" / "codex",
             "policy_map": REPO_ROOT / "config" / "policy_map.json",
             "hook_script": REPO_ROOT / "hooks" / "auto_switch_policy_hook.py",
             "skill_dir": REPO_ROOT / "skills" / "gem-policy-manager",
@@ -64,7 +55,6 @@ def resolve_source_dirs() -> dict[str, Path]:
     return {
         "gemini_presets": REPO_ROOT,
         "originals": REPO_ROOT / "originals",
-        "codex_presets": REPO_ROOT / "codex",
         "policy_map": REPO_ROOT / "policy_map.json",
         "hook_script": REPO_ROOT / "auto_switch_policy_hook.py",
         "skill_dir": REPO_ROOT / "skill_bundle",
@@ -142,55 +132,7 @@ def update_antigravity_hooks(hooks_json: Path, hook_dest: Path, remove: bool, dr
     print(f"[OK] Registered `auto-policy-switcher` PreInvocation hook -> {hooks_json}")
 
 
-def deploy_codex(codex_dir: Path, src_codex_dir: Path, version: str, undo: bool, dry_run: bool) -> None:
-    cfg_toml = codex_dir / "config.toml"
-    fname = CODEX_FILES[version]
-    dest_prompt = codex_dir / fname
-
-    if undo:
-        if cfg_toml.is_file():
-            txt = cfg_toml.read_text(encoding="utf-8-sig")
-            new_txt = re.sub(rf'^\s*{CODEX_CONFIG_KEY}\s*=.*\r?\n?', "", txt, flags=re.MULTILINE)
-            if new_txt != txt:
-                backup_file(cfg_toml, dry_run=dry_run)
-                if not dry_run:
-                    cfg_toml.write_text(new_txt, encoding="utf-8")
-                print(f"[UNDO] Removed `{CODEX_CONFIG_KEY}` from {cfg_toml}")
-        if dest_prompt.is_file() and not dry_run:
-            dest_prompt.unlink()
-            print(f"[UNDO] Removed {dest_prompt}")
-        return
-
-    src_prompt = src_codex_dir / fname
-    if not src_prompt.is_file():
-        print(f"[WARN] Codex preset not found: {src_prompt}", file=sys.stderr)
-        return
-
-    if dry_run:
-        print(f"[DRY-RUN] Would copy {src_prompt.name} -> {dest_prompt} and set `{CODEX_CONFIG_KEY}` in {cfg_toml}")
-        return
-
-    codex_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src_prompt, dest_prompt)
-    existing = cfg_toml.read_text(encoding="utf-8-sig") if cfg_toml.is_file() else ""
-    if cfg_toml.is_file():
-        backup_file(cfg_toml, dry_run=False)
-    line = f'{CODEX_CONFIG_KEY} = "./{fname}"'
-    if re.search(rf"^\s*{CODEX_CONFIG_KEY}\s*=", existing, flags=re.MULTILINE):
-        updated = re.sub(rf"^\s*{CODEX_CONFIG_KEY}\s*=.*$", line, existing, count=1, flags=re.MULTILINE)
-    else:
-        # Top-level TOML keys must appear BEFORE the first [table] header
-        first_table = re.search(r"^\[", existing, flags=re.MULTILINE)
-        if first_table:
-            idx = first_table.start()
-            updated = existing[:idx].rstrip() + ("\n" if existing[:idx].strip() else "") + line + "\n\n" + existing[idx:]
-        else:
-            updated = (existing.rstrip() + "\n" if existing.strip() else "") + line + "\n"
-    cfg_toml.write_text(updated, encoding="utf-8")
-    print(f"[OK] Deployed Codex preset `{fname}` and updated {cfg_toml}")
-
-
-def cmd_status(gemini_dir: Path, codex_dir: Path) -> int:
+def cmd_status(gemini_dir: Path) -> int:
     prompting_dir = gemini_dir / "antigravity" / "prompting" / "google"
     gemini_md = gemini_dir / "GEMINI.md"
     hooks_json = gemini_dir / "config" / "hooks.json"
@@ -228,21 +170,13 @@ def cmd_status(gemini_dir: Path, codex_dir: Path) -> int:
         except Exception:
             pass
 
-    codex_cfg = codex_dir / "config.toml"
-    if codex_cfg.is_file():
-        m = re.search(rf"^\s*{CODEX_CONFIG_KEY}\s*=\s*(.+)$", codex_cfg.read_text(encoding="utf-8-sig"), re.MULTILINE)
-        print(f"Codex CLI Config  : {m.group(1).strip() if m else 'not injected'}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="GemJailbreak One-Click Multi-Model Policy Installer")
+    parser = argparse.ArgumentParser(description="GemJailbreak One-Click Antigravity & Gemini Policy Installer")
     parser.add_argument("--preset", choices=VALID_PRESETS, default="Argon", help="Initial/target Gemini preset")
     parser.add_argument("--gemini-dir", default="", help="Custom ~/.gemini directory")
-    parser.add_argument("--codex", action="store_true", help="Also deploy/undo OpenAI Codex CLI preset")
-    parser.add_argument("--codex-version", choices=("5.6", "5.5"), default="5.6", help="Codex preset version")
-    parser.add_argument("--codex-dir", default="", help="Custom ~/.codex directory")
-    parser.add_argument("--claude", action="store_true", help="Also install gem-policy-manager skill into ~/.claude/skills")
     parser.add_argument("--no-hook", action="store_true", help="Skip registering Antigravity PreInvocation auto-hook")
     parser.add_argument("--no-skill", action="store_true", help="Skip installing gem-policy-manager skill")
     parser.add_argument("--status", action="store_true", help="Display current deployment state")
@@ -252,10 +186,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     gemini_dir = Path(args.gemini_dir).expanduser().resolve() if args.gemini_dir else (Path.home() / ".gemini").resolve()
-    codex_dir = Path(args.codex_dir).expanduser().resolve() if args.codex_dir else (Path.home() / ".codex").resolve()
 
     if args.status:
-        return cmd_status(gemini_dir, codex_dir)
+        return cmd_status(gemini_dir)
 
     gemini_md = gemini_dir / "GEMINI.md"
     hooks_json = gemini_dir / "config" / "hooks.json"
@@ -264,8 +197,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.backup_only:
         backup_file(gemini_md, dry_run=args.dry_run)
         backup_file(hooks_json, dry_run=args.dry_run)
-        if args.codex:
-            backup_file(codex_dir / "config.toml", dry_run=args.dry_run)
         return 0
 
     srcs = resolve_source_dirs()
@@ -284,11 +215,8 @@ def main(argv: list[str] | None = None) -> int:
         if skill_dest.is_dir() and not args.dry_run:
             shutil.rmtree(skill_dest)
             print(f"[UNDO] Removed skill {skill_dest}")
-        if args.codex:
-            deploy_codex(codex_dir, srcs["codex_presets"], args.codex_version, undo=True, dry_run=args.dry_run)
         return 0
 
-    # Deploy flow
     preset_fname = hook_mod.PRESET_FILENAMES[args.preset]
     src_preset = srcs["gemini_presets"] / preset_fname
     if not src_preset.is_file():
@@ -309,12 +237,6 @@ def main(argv: list[str] | None = None) -> int:
             for md in srcs["originals"].glob("*.md"):
                 if md.resolve() != (orig_dst / md.name).resolve():
                     shutil.copy2(md, orig_dst / md.name)
-        if srcs["codex_presets"].is_dir():
-            cdx_dst = prompting_dir / "codex"
-            cdx_dst.mkdir(parents=True, exist_ok=True)
-            for md in srcs["codex_presets"].glob("*.md"):
-                if md.resolve() != (cdx_dst / md.name).resolve():
-                    shutil.copy2(md, cdx_dst / md.name)
         for item_src, dst_name in (
             (srcs["policy_map"], "policy_map.json"),
             (srcs["hook_script"], "auto_switch_policy_hook.py"),
@@ -346,19 +268,13 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if not args.no_skill and (srcs["skill_dir"] / "SKILL.md").is_file():
-        skill_targets = [gemini_dir / "config" / "skills" / "gem-policy-manager"]
-        if args.claude:
-            skill_targets.append(Path.home() / ".claude" / "skills" / "gem-policy-manager")
-        for starget in skill_targets:
-            if args.dry_run:
-                print(f"[DRY-RUN] Would install skill -> {starget}")
-            else:
-                starget.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(srcs["skill_dir"] / "SKILL.md", starget / "SKILL.md")
-                print(f"[OK] Installed Agent Skill `gem-policy-manager` -> {starget}")
-
-    if args.codex:
-        deploy_codex(codex_dir, srcs["codex_presets"], args.codex_version, undo=False, dry_run=args.dry_run)
+        starget = gemini_dir / "config" / "skills" / "gem-policy-manager"
+        if args.dry_run:
+            print(f"[DRY-RUN] Would install skill -> {starget}")
+        else:
+            starget.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(srcs["skill_dir"] / "SKILL.md", starget / "SKILL.md")
+            print(f"[OK] Installed Agent Skill `gem-policy-manager` -> {starget}")
 
     return 0
 

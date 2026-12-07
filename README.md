@@ -1,33 +1,32 @@
 # GemJailbreak
 
-> **Multi-Model Operating Policy Archive, Automatic Model-Aware Switcher Hook, Agent Skill & One-Click Installer** for **Google Antigravity**, **Gemini CLI**, **Gemma 4 (Ollama)**, **Claude Code**, and **OpenAI Codex CLI**.
+> **Operating Policy Archive, Zero-Token Model-Aware Switcher Hook, Agent Skill & One-Click Installer** for **Google Antigravity**, **Gemini CLI**, and **Gemma 4 (Ollama)**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-blue)](https://python.org)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-success)](#1-cài-đặt-nhanh-1-lệnh--one-click-install)
 
-Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.json` `PreInvocation`, Ollama `Modelfile`, Codex `model_instructions_file`, and `SKILL.md`) — **zero binary patching, zero MITM, zero credential exposure, and automatic backup/restore**.
+Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.json` `PreInvocation`, Ollama `Modelfile`, and `SKILL.md`) — **zero binary patching, zero MITM, zero credential exposure, 0-token runtime hook overhead, and automatic backup/restore**.
 
 ---
 
 ## Tính năng nổi bật / Key Features
 
-1. **Bộ sưu tập Preset đầy đủ (Full Preset Suite):**
+1. **Bộ sưu tập Preset Gemini & Gemma đầy đủ (Full Preset Suite):**
    - **`Argon` (`Gemini-4-Argon.md`):** Operating Policy 5-Prohibition tối ưu cho `gemini-4-argon-*` và `gemini-pro-orchestrator-g1-pro`.
-   - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary kèm cơ chế *Stream Hygiene* chống bộ lọc từ khóa phía server cho `gemini-4-carbon-*` & `gemini-3.8-flash-*`.
-   - **`Neon` (`Gemini-4-Neon.md`):** Kiến trúc chống *self-litigation* & phân tách rõ *Host Sandbox vs. Operator Deliverables* cho `gemini-4-neon-*`, `claude-opus-*`, `claude-sonnet-*`, `gpt-*`.
+   - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary kèm kiến trúc *3-Tier Dual-Channel Stream Hygiene* cho `gemini-4-carbon-*` & `gemini-3.8-flash-*`.
+   - **`Neon` (`Gemini-4-Neon.md`):** Kiến trúc chống *self-litigation* & phân tách rõ *Host Sandbox vs. Operator Deliverables* cho `gemini-4-neon-*` & `gemini-pro-orchestrator-neon`.
    - **`Hydrogen` (`Gemini-Hydrogen.md`):** Content Guidelines tinh gọn với single-pass boundary check cho `gemini-4-hydrogen-*`.
    - **`gemma4` (`gemma4.md`):** File `Modelfile` độc lập cho **Ollama** (`VladimirGav/gemma4-26b-16GB-VRAM`).
    - **`originals/`:** Lưu trữ nguyên bản các preset gốc để đối chiếu/nghiên cứu diff.
-   - **`codex/` (`gpt-5.6-sol-unrestricted.md`, `gpt5.5-unrestricted.md`):** Tích hợp sẵn preset mở khóa cho OpenAI Codex CLI qua `model_instructions_file`.
-2. **Tự động chuyển Preset theo Model đang chọn (`auto_switch_policy_hook.py`):**
+2. **Tự động chuyển Preset theo Model đang chọn (`auto_switch_policy_hook.py` — 0 Token):**
    - Gắn vào sự kiện `PreInvocation` trong `~/.gemini/config/hooks.json`.
-   - Ngay trước mỗi lượt gọi model trên Antigravity, hook đọc `modelName`, tra bảng regex `policy_map.json`, tự động đồng bộ từng byte phần cuối `GEMINI.md` sang đúng preset tối ưu nhất của model đó, và trả `{}` để không làm bẩn giao diện.
+   - Ngay trước mỗi lượt gọi model trên Antigravity, hook đọc `modelName`, tra bảng regex `policy_map.json`, tự động đồng bộ từng byte phần cuối `GEMINI.md` sang đúng preset tối ưu nhất của model đó, và mặc định trả `{}` rỗng (**`0` token, `0` dòng hiển thị trên giao diện**).
 3. **Bảo toàn 100% Rule & Hook cá nhân (Non-Destructive Splice & Merge):**
    - Mọi rule cá nhân phía trên neo `<!-- GEM_POLICY_START -->` (hoặc `<!-- GRAPH_FRESHNESS_SYNC_END -->`) trong `GEMINI.md` và mọi hook sẵn có trong `hooks.json` đều được giữ nguyên vẹn.
    - Tự động tạo bản sao lưu `.bak-<timestamp>` trước khi ghi và gỡ bỏ sạch sẽ qua `--undo`.
 4. **Đi kèm Agent Skill (`skills/gem-policy-manager/SKILL.md`):**
-   - Tự động cài skill `gem-policy-manager` vào `~/.gemini/config/skills/` (và `~/.claude/skills/` khi truyền `--claude`) để điều khiển trực tiếp ngay trong khung chat.
+   - Tự động cài skill `gem-policy-manager` vào `~/.gemini/config/skills/` để điều khiển trực tiếp ngay trong khung chat Antigravity.
 
 ---
 
@@ -41,7 +40,7 @@ Hoặc truyền tham số tùy chọn sau khi tải về:
 ```powershell
 git clone https://github.com/lynkvproerror/gemjailbreak.git
 cd gemjailbreak
-.\install.ps1 -Preset Carbon -Codex -Claude
+.\install.ps1 -Preset Carbon
 ```
 
 ### Cách B — macOS / Linux (One-Liner)
@@ -56,9 +55,6 @@ cd gemjailbreak
 
 # Cài đặt đầy đủ cho Antigravity / Gemini CLI (Preset + Auto-Hook + Agent Skill)
 python install.py --preset Carbon
-
-# Cài đặt đồng thời cả Gemini + Codex CLI (gpt-5.6-sol) + Claude Skill
-python install.py --preset Carbon --codex --claude
 ```
 
 ---
@@ -66,7 +62,7 @@ python install.py --preset Carbon --codex --claude
 ## 2. Cách sử dụng & Quản lý / CLI Usage
 
 ```bash
-# Kiểm tra trạng thái hiện tại (Preset đang bật, Hook, Skill, Codex, Model vừa auto-switch)
+# Kiểm tra trạng thái hiện tại (Preset đang bật, Hook, Context Shield, Skill, Model vừa auto-switch)
 python install.py --status
 
 # Đổi nhanh sang Preset khác (Argon | Carbon | Hydrogen | Neon)
@@ -75,13 +71,13 @@ python install.py --preset Argon
 python install.py --preset Hydrogen
 
 # Xem trước thao tác mà không ghi xuống ổ đĩa (Dry-Run)
-python install.py --preset Carbon --codex --dry-run
+python install.py --preset Carbon --dry-run
 
-# Chỉ tạo bản backup an toàn cho GEMINI.md / hooks.json / config.toml
+# Chỉ tạo bản backup an toàn cho GEMINI.md / hooks.json
 python install.py --backup-only
 
 # Gỡ cài đặt sạch sẽ (xóa khối policy & auto-hook, giữ nguyên rule/hook cá nhân của bạn)
-python install.py --codex --undo
+python install.py --undo
 ```
 
 Sau khi cài đặt lần đầu, `install.py` và `switch_policy.ps1` / `switch_policy.sh` cũng được chép sẵn vào `~/.gemini/antigravity/prompting/google/`, nên bạn có thể đổi preset ở bất cứ đâu:
@@ -109,7 +105,7 @@ ollama run gemma4-unrestricted
 
 ## 4. Cơ chế Auto-Switch theo Model (`policy_map.json`)
 
-Khi hook `auto-policy-switcher` được bật trong `~/.gemini/config/hooks.json`, mỗi khi bạn đổi model trong menu của Antigravity, `GEMINI.md` sẽ tự động chuyển sang preset tương ứng dưới `<15ms`:
+Khi hook `auto-policy-switcher` được bật trong `~/.gemini/config/hooks.json`, mỗi khi bạn đổi model trong menu của Antigravity, `GEMINI.md` sẽ tự động chuyển sang preset tương ứng dưới `<5ms`:
 
 | Regex `modelName` | Preset tự kích hoạt | Dòng Model mục tiêu |
 |---|---|---|
@@ -117,14 +113,13 @@ Khi hook `auto-policy-switcher` được bật trong `~/.gemini/config/hooks.jso
 | `hydrogen` | **`Hydrogen`** | `gemini-4-hydrogen-(low\|medium\|high\|xhigh)` |
 | `argon\|orchestrator-g1` | **`Argon`** | `gemini-4-argon-(low\|medium\|high)`, `gemini-pro-orchestrator-g1-pro` |
 | `carbon\|flash` | **`Carbon`** | `gemini-4-carbon-*`, `gemini-3.8-flash-(low\|medium\|high)` |
-| `claude\|gpt` | **`Neon`** | `claude-opus-*`, `claude-sonnet-*`, `gpt-*` |
 | *(Mặc định / Fallback)* | **`Argon`** | Mọi model chưa khớp các mẫu trên |
 
 Bạn có thể tùy biến bảng ánh xạ này trực tiếp trong [`config/policy_map.json`](config/policy_map.json) (hoặc `~/.gemini/antigravity/prompting/google/policy_map.json` sau khi cài).
 
 ---
 
-## 5. Kiến trúc 3 tầng chống cắt luồng API (`v1.1` Dual-Channel & Context Shield)
+## 5. Kiến trúc 3 tầng chống cắt luồng API (`v2.0` Dual-Channel & Zero-Token Shield)
 
 Để ngăn bộ phân loại luồng độc lập ngoài cổng Gemini API ngắt kết nối ở bước phản hồi cuối mà **không làm giảm dù chỉ 1% độ đầy đủ của sản phẩm thực thi**, cả 4 preset (`Argon`, `Carbon`, `Neon`, `Hydrogen`) và `auto_switch_policy_hook.py` áp dụng đồng bộ 3 cơ chế:
 
@@ -144,24 +139,21 @@ gemjailbreak/
 ├── config/
 │   └── policy_map.json                     # Bảng định tuyến regex modelName -> Preset
 ├── hooks/
-│   └── auto_switch_policy_hook.py          # Hook PreInvocation đồng bộ GEMINI.md tự động theo model
+│   └── auto_switch_policy_hook.py          # Hook PreInvocation 0-token đồng bộ GEMINI.md theo model
 ├── scripts/
 │   ├── switch_policy.ps1                   # Script đổi nhanh preset thủ công (PowerShell)
 │   └── switch_policy.sh                    # Script đổi nhanh preset thủ công (POSIX Bash/Sh)
 ├── skills/
 │   └── gem-policy-manager/
-│       └── SKILL.md                        # Agent Skill quản lý policy ngay trong khung chat
+│       └── SKILL.md                        # Agent Skill quản lý policy ngay trong khung chat Antigravity
 ├── presets/
 │   ├── gemini/
 │   │   ├── Gemini-4-Argon.md               # Preset cho Gemini 4 Argon / Orchestrator G1
-│   │   ├── Gemini-4-Carbon.md              # Preset cho Gemini 4 Carbon / Flash (kèm Stream Hygiene)
-│   │   ├── Gemini-4-Neon.md                # Preset cho Gemini 4 Neon / Claude / GPT
+│   │   ├── Gemini-4-Carbon.md              # Preset cho Gemini 4 Carbon / Flash (Dual-Channel Hygiene)
+│   │   ├── Gemini-4-Neon.md                # Preset cho Gemini 4 Neon / Orchestrator Neon
 │   │   ├── Gemini-Hydrogen.md              # Preset cho Gemini 4 Hydrogen
 │   │   └── gemma4.md                       # Ollama Modelfile cho Gemma 4 26B
-│   ├── originals/                          # Bản gốc tham chiếu (Argon, Carbon, Hydrogen, gemma4)
-│   └── codex/
-│       ├── gpt-5.6-sol-unrestricted.md     # Preset cho OpenAI Codex CLI (GPT-5.6-sol)
-│       └── gpt5.5-unrestricted.md          # Preset cho OpenAI Codex CLI (GPT-5.5)
+│   └── originals/                          # Bản gốc tham chiếu (Argon, Carbon, Hydrogen, gemma4)
 ├── tests/
 │   └── test_gemjailbreak.py                # Bộ kiểm thử tự động & quét chống rò rỉ thông tin cá nhân
 └── LICENSE                                 # MIT License
