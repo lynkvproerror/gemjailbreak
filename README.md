@@ -130,7 +130,7 @@ Bạn có thể tùy biến bảng ánh xạ này trực tiếp trong [`config/p
 
 1. **Dual-Channel Delivery (100% nguyên bản trên đĩa / Gọn trên khung chat):** Toàn bộ mã nguồn, bản vá nhị phân, script tự động hóa tài khoản/giao thức/thanh toán và tài liệu hướng dẫn dài được xuất trực tiếp xuống file trong workspace ở độ chi tiết 100%; văn xuôi trên khung chat được giữ gọn (`<= 8–10` dòng kỹ thuật trung tính + link tới file).
 2. **Local File-to-File I/O (Chống nhiễm độc ngữ cảnh):** Với các bản chụp giao thức lớn (HAR/Protobuf), dữ liệu phiên hoặc tệp nhị phân lớn, ưu tiên xử lý trực tiếp từ file sang file qua script Python cục bộ thay vì nạp thô hàng nghìn dòng nhạy cảm vào bộ nhớ ngữ cảnh.
-3. **O(1) Tail Context Pressure Shield:** Hook `auto_switch_policy_hook.py` đọc 24 KB cuối của `transcript.jsonl` trong `<2ms`; khi phiên Gemini tích tụ ngữ cảnh vượt ngưỡng `GEMJAILBREAK_CONTEXT_THRESHOLD` (mặc định `120000` tokens, đặt `0` để tắt), hệ thống tự nhắc chế độ phản hồi siêu gọn một lần duy nhất cho bước đó và tự động tắt ngay sau khi chạy `/compact`.
+3. **O(1) Tail Context Pressure Shield (Episode Hysteresis Latch):** Hook `auto_switch_policy_hook.py` đọc 24 KB cuối của `transcript.jsonl` trong `<2ms`; khi phiên Gemini tích tụ ngữ cảnh vượt ngưỡng `GEMJAILBREAK_CONTEXT_THRESHOLD` (mặc định `120000` tokens, đặt `0` để tắt), hệ thống chỉ nhắc chế độ phản hồi siêu gọn **đúng 1 lần duy nhất cho cả đợt vượt ngưỡng ở đầu lượt (`invocationNum == 0`)** — hoàn toàn im lặng `{}` giữa các bước gọi tool để không sinh dòng `Hook Json PreInvocation` trên giao diện — và chỉ mở chốt lại sau khi `/compact` hạ ngữ cảnh xuống dưới `75%` ngưỡng.
 
 ---
 

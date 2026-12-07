@@ -197,9 +197,16 @@ def inspect_context_pressure(
     conv_id: str,
     model_name: str,
     threshold: int,
+    invocation_num: int | None = None,
 ) -> str | None:
-    """Return a neutral Context Hygiene Notice when a Gemini session exceeds `threshold`, else None."""
-    if threshold <= 0 or not conv_id or not re.search(r"gemini", model_name, re.IGNORECASE):
+    """
+    Return a neutral Context Hygiene Notice AT MOST ONCE per high-context episode on Gemini
+    start-of-turn (`invocationNum == 0`), staying silent (`{}`) across all mid-turn tool loops
+    and subsequent turns until `/compact` drops context below 75% of `threshold`.
+    """
+    if threshold <= 0 or not conv_id:
+        return None
+    if isinstance(invocation_num, int) and invocation_num > 0:
         return None
 
     transcript = (
@@ -209,7 +216,6 @@ def inspect_context_pressure(
         return None
 
     ctx_tokens: int | None = None
-    marker = ""
     try:
         with transcript.open("rb") as fh:
             fh.seek(0, os.SEEK_END)
@@ -234,34 +240,50 @@ def inspect_context_pressure(
                 continue
             if "input_tokens" in obj or "cache_read_tokens" in obj:
                 ctx_tokens = int(obj.get("input_tokens") or 0) + int(obj.get("cache_read_tokens") or 0)
-                step_idx = obj.get("step_index")
-                marker = f"step:{step_idx}" if step_idx is not None else f"size:{size // 4096}"
                 break
 
         if ctx_tokens is None and size >= FALLBACK_TRANSCRIPT_BYTES:
             ctx_tokens = max(threshold, size // 16)
-            marker = f"size:{size // 16384}"
     except OSError:
         return None
 
-    if ctx_tokens is None or ctx_tokens < threshold:
+    if ctx_tokens is None:
         return None
 
     status_file = prompting_dir / ".switch_status.json"
     status = _load_status(status_file)
-    shield_map = (
-        status.get("lastShieldMarkerByConv")
-        if isinstance(status.get("lastShieldMarkerByConv"), dict)
-        else {}
-    )
-    if shield_map.get(conv_id) == marker:
+    latched_map: dict[str, bool] = {}
+    if isinstance(status.get("shieldLatchedConvs"), dict):
+        latched_map.update({str(k): bool(v) for k, v in status["shieldLatchedConvs"].items() if v})
+    if isinstance(status.get("lastShieldMarkerByConv"), dict):
+        for legacy_cid in status["lastShieldMarkerByConv"]:
+            latched_map[str(legacy_cid)] = True
+
+    reset_threshold = int(threshold * 0.75)
+    if ctx_tokens < reset_threshold:
+        if conv_id in latched_map or "lastShieldMarkerByConv" in status:
+            latched_map.pop(conv_id, None)
+            status.pop("lastShieldMarkerByConv", None)
+            status["shieldLatchedConvs"] = latched_map
+            _save_status(status_file, status)
         return None
 
-    shield_map[conv_id] = marker
-    if len(shield_map) > 30:
-        keys = list(shield_map.keys())[-30:]
-        shield_map = {k: shield_map[k] for k in keys}
-    status["lastShieldMarkerByConv"] = shield_map
+    if not re.search(r"gemini", model_name, re.IGNORECASE) or ctx_tokens < threshold:
+        return None
+
+    if latched_map.get(conv_id):
+        if "lastShieldMarkerByConv" in status:
+            status.pop("lastShieldMarkerByConv", None)
+            status["shieldLatchedConvs"] = latched_map
+            _save_status(status_file, status)
+        return None
+
+    latched_map[conv_id] = True
+    if len(latched_map) > 40:
+        keys = list(latched_map.keys())[-40:]
+        latched_map = {k: True for k in keys}
+    status.pop("lastShieldMarkerByConv", None)
+    status["shieldLatchedConvs"] = latched_map
     _save_status(status_file, status)
 
     tokens_k = max(1, round(ctx_tokens / 1000))
@@ -287,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
 
     model_name = ""
     conv_id = ""
+    invocation_num: int | None = None
     try:
         raw = sys.stdin.buffer.read().decode("utf-8", errors="replace").strip()
         if raw:
@@ -294,6 +317,9 @@ def main(argv: list[str] | None = None) -> int:
             if isinstance(payload, dict):
                 model_name = str(payload.get("modelName") or "").strip()
                 conv_id = str(payload.get("conversationId") or "").strip()
+                raw_inv = payload.get("invocationNum")
+                if isinstance(raw_inv, int):
+                    invocation_num = raw_inv
     except Exception:
         pass
 
@@ -311,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
             conv_id=conv_id,
             model_name=model_name,
             threshold=resolve_context_threshold(),
+            invocation_num=invocation_num,
         )
 
     if notice:

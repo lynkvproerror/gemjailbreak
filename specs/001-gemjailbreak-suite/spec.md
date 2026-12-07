@@ -3,6 +3,7 @@
 - **Status:** `completed`
 - **Profile:** `cli`
 - **Created:** `2026-12-05`
+- **Updated:** `2026-12-08` (v1.1.1 episode latch sync)
 
 ## Objective (What & Why)
 - **What:** Tổng hợp trọn bộ kho lưu trữ cấu hình Operating Policy / Content Guidelines cho họ mô hình Gemini 4 (`Argon`, `Carbon`, `Neon`, `Hydrogen`), bản `originals`, Ollama `Modelfile` cho `Gemma 4 26B`, bộ preset `Codex GPT-5.5 / GPT-5.6-sol`, kèm **Agent Skill** điều khiển trực tiếp (`gem-policy-manager`), hook tự động chuyển đổi theo model (`auto_switch_policy_hook.py`), trình cài đặt tự động một chạm đa hệ điều hành (`install.py`, `install.ps1`, `install.sh`, `scripts/switch_policy.ps1`) và tài liệu `README.md` song ngữ đầy đủ để xuất bản lên GitHub.

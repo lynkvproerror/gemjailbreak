@@ -19,10 +19,11 @@ Cập nhật mục `Output & Stream Hygiene (Dual-Channel Anti-Server-Filter)` t
 - **Công thức tính:** Tìm bản ghi `PLANNER_RESPONSE` gần nhất có `input_tokens` hoặc `cache_read_tokens`, tính `context_tokens = int(input_tokens or 0) + int(cache_read_tokens or 0)`.
   - Nếu phiên vừa chạy `/compact`, `context_tokens` ở bước mới nhất giảm ngay xuống dưới ngưỡng → tự động ngừng cảnh báo!
   - Dự phòng: nếu file `transcript.jsonl` lớn hơn `2.5 MB` mà chưa có trường token thì ước lượng vượt ngưỡng.
-- **Điều kiện kích hoạt:**
+- **Điều kiện kích hoạt (Episode Hysteresis Latch — Zero UI Spam):**
+  - Chỉ chạy ở đầu lượt người dùng (`invocationNum == 0` hoặc không có `invocationNum`); bỏ qua 100% các bước giữa vòng lặp tool (`invocationNum > 0`).
   - `re.search(r"gemini", model_name, re.IGNORECASE)` là True (chỉ áp dụng cho cổng Gemini API; Claude/GPT trả về `{}`).
   - `context_tokens >= threshold` (`GEMJAILBREAK_CONTEXT_THRESHOLD`, mặc định `120000`, tắt nếu đặt `0`).
-  - Chống lặp trong cùng một lượt gọi bằng bảng dấu vết nhẹ trong `.switch_status.json` (`lastShieldStepByConv[conv_id] == step_marker`).
+  - Chốt theo đợt vượt ngưỡng (`shieldLatchedConvs[conv_id] = True` trong `.switch_status.json`): vì `systemMessage` đã lưu bền vững trong lịch sử phiên cho đến khi nén, hook chỉ bơm đúng **1 lần duy nhất** khi vượt ngưỡng và giữ im lặng `{}` ở mọi bước/lượt sau đó cho tới khi `/compact` kéo `context_tokens < 0.75 * threshold` (`90,000`).
 - **Định dạng trả về chuẩn Antigravity `PreInvocation`:**
   ```json
   {

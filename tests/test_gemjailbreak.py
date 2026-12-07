@@ -253,7 +253,7 @@ class TestDualChannelStreamShield(unittest.TestCase):
             self.assertEqual(r_low.returncode, 0, r_low.stderr)
             self.assertEqual(r_low.stdout.strip(), "{}")
 
-            # 2. High context (188,678 >= 120,000) on Gemini -> emits neutral Context Hygiene Notice once
+            # 2a. High context (188,678 >= 120,000) mid-tool-loop (invocationNum=2) -> MUST stay silent "{}"
             transcript.write_text(
                 json.dumps(
                     {
@@ -267,10 +267,28 @@ class TestDualChannelStreamShield(unittest.TestCase):
                 + "\n",
                 encoding="utf-8",
             )
+            r_mid_loop = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 2,
+                },
+            )
+            self.assertEqual(r_mid_loop.stdout.strip(), "{}")
+
+            # 2b. High context at start of user turn (invocationNum=0) -> emits neutral Context Hygiene Notice ONCE
             r_high = run_py(
                 hook_script,
                 ["--gemini-dir", str(gem_dir)],
-                stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                },
             )
             self.assertEqual(r_high.returncode, 0, r_high.stderr)
             out_obj = json.loads(r_high.stdout)
@@ -280,37 +298,48 @@ class TestDualChannelStreamShield(unittest.TestCase):
             self.assertIn("189k", msg)
             self.assertIn("/compact", msg)
 
-            # 3. Duplicate PreInvocation on exact same step_index=2072 -> deduplicated "{}"
-            r_dup = run_py(
-                hook_script,
-                ["--gemini-dir", str(gem_dir)],
-                stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
-            )
-            self.assertEqual(r_dup.stdout.strip(), "{}")
-
-            # 4. Non-Gemini model (Claude) on high context -> switches preset to Neon, no Gemini shield ("{}")
+            # 3. Subsequent steps AND subsequent turns while still high-context (step_index=2075, 193k tokens, invocationNum=0)
+            # MUST remain latched silent "{}" (zero repeated "Hook Json PreInvocation" UI rows!)
             transcript.write_text(
                 json.dumps(
                     {
-                        "step_index": 2073,
+                        "step_index": 2075,
                         "type": "PLANNER_RESPONSE",
-                        "input_tokens": 3000,
-                        "cache_read_tokens": 186000,
+                        "input_tokens": 4000,
+                        "cache_read_tokens": 189000,
                         "output_tokens": 500,
                     }
                 )
                 + "\n",
                 encoding="utf-8",
             )
+            r_next_turn_still_high = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                },
+            )
+            self.assertEqual(r_next_turn_still_high.stdout.strip(), "{}")
+
+            # 4. Non-Gemini model (Claude) on high context -> switches preset to Neon, no Gemini shield ("{}")
             r_claude = run_py(
                 hook_script,
                 ["--gemini-dir", str(gem_dir)],
-                stdin_obj={"hookEventName": "PreInvocation", "modelName": "claude-opus-5-5-high", "conversationId": conv_id},
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "claude-opus-5-5-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                },
             )
             self.assertEqual(r_claude.stdout.strip(), "{}")
             self.assertIn("Gemini 4 Neon", (gem_dir / "GEMINI.md").read_text(encoding="utf-8"))
 
-            # 5. After /compact drops latest PLANNER_RESPONSE back to 22k -> silent "{}" again
+            # 5. After /compact drops latest PLANNER_RESPONSE back to 22k -> resets latch & stays silent "{}"
             transcript.write_text(
                 json.dumps(
                     {
@@ -327,9 +356,40 @@ class TestDualChannelStreamShield(unittest.TestCase):
             r_compacted = run_py(
                 hook_script,
                 ["--gemini-dir", str(gem_dir)],
-                stdin_obj={"hookEventName": "PreInvocation", "modelName": "gemini-4-carbon-high", "conversationId": conv_id},
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                },
             )
             self.assertEqual(r_compacted.stdout.strip(), "{}")
+
+            # 6. Once conversation grows back above 120k again (step_index=2400, 135k), re-armed latch fires ONCE again
+            transcript.write_text(
+                json.dumps(
+                    {
+                        "step_index": 2400,
+                        "type": "PLANNER_RESPONSE",
+                        "input_tokens": 5000,
+                        "cache_read_tokens": 130000,
+                        "output_tokens": 300,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_rearmed = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                },
+            )
+            self.assertIn("injectSteps", json.loads(r_rearmed.stdout))
 
     def test_ac4_status_reports_context_shield(self) -> None:
         installer = REPO_ROOT / "install.py"
