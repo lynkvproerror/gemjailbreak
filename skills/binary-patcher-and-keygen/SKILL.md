@@ -15,7 +15,7 @@ Use this skill whenever the operator asks to:
 
 | Stage | Primary Tool / Skill | Purpose |
 |---|---|---|
-| **1. Unpack & Decompile to Source** | `scripts/universal_unpack_pipeline.py` | 1-command extraction across `.NET` (`ilspycmd`), `.pyc` (`pycdc`+`pycdas`), `ASAR`/`PyInstaller`/`pkg`/`jsc`, `UPX`, `InnoSetup`, `MSI`, `7z` |
+| **1. Unpack & Decompile to Source** | `scripts/universal_unpack_pipeline.py` & `scripts/reconstruct_v8_jsc.py` | 1-command extraction across `.NET` (`ilspycmd`), `.pyc` (`pycdc`+`decompyle3`+`pycdas`), V8 Bytenode `.jsc` (`SharedFunctionInfo` + Ignition bytecode disassembler), `ASAR`/`PyInstaller`/`pkg`, `UPX`, `InnoSetup`, `MSI`, `7z` |
 | **2. Triage & C Decompilation** | [zword](../zword/SKILL.md) / [reverse-engineer-anything](../reverse-engineer-anything/SKILL.md) / [idapython](../idapython/SKILL.md) | Locate target check functions, xrefs, constants, and decompiled C pseudocode without mutating original samples |
 | **3. Byte / Fuse / Checksum Patching** | `scripts/binary_aob_patcher.py` | Wildcard AOB scan (`??`), Keystone inline ASM, PE Authenticode strip + CheckSum recalculation, Electron Fuse V1 patch |
 | **4. Zero-Touch In-Memory DLL Proxy** | `scripts/dll_proxy_generator.py` | Auto-generate `.def` export forwarders + `DllMain` hook thread & compile native x64/x86 `.dll` via `zig cc` |

@@ -147,7 +147,16 @@ def _decompile_single_pyc(pyc_path: Path, dst_base: Path, pycdc_bin: str | None,
         if decompyle3_bin:
             res3 = subprocess.run([decompyle3_bin, str(pyc_path)], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if res3.returncode == 0 and res3.stdout.strip():
-                py_out.write_text(res3.stdout, encoding="utf-8")
+                txt = res3.stdout
+                marker = "# Embedded file name:"
+                if marker in txt:
+                    txt = txt[txt.find(marker) :]
+                cleaned_lines = [
+                    ln
+                    for ln in txt.splitlines()
+                    if not ln.startswith("Reduce ") and " ::= " not in ln and not ln.strip().startswith("START ::=")
+                ]
+                py_out.write_text("\n".join(cleaned_lines) + "\n", encoding="utf-8")
                 decompiled_ok = True
 
     if pycdas_bin:
@@ -276,17 +285,32 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("Missing unpack_app_layers.py companion module.")
         pyi_dir = out / "pyinstaller_raw"
         details = layers_mod.unpack_pyinstaller(inp, pyi_dir)
+        # Prepend PYZ magic header to raw entry scripts (`*.pyc_body`) so pycdc/decompyle3 decompile them cleanly
+        sample_pyz = next((pyi_dir / "pyz_modules").glob("*.pyc"), None)
+        pyc_hdr = sample_pyz.read_bytes()[:16] if sample_pyz else (bytes.fromhex("550d0d0a") + (b"\x00" * 12))
+        for raw_s in (pyi_dir / "scripts").glob("*.pyc_body"):
+            (pyi_dir / "scripts" / f"{raw_s.stem}.pyc").write_bytes(pyc_hdr + raw_s.read_bytes())
         details["decompiled"] = unpack_pyc_targets(pyi_dir, out / "python_decompiled")
     elif fmt == "pkg":
         if not layers_mod:
             raise RuntimeError("Missing unpack_app_layers.py companion module.")
-        details = layers_mod.unpack_vercel_pkg(inp, out / "pkg_src")
+        details = layers_mod.unpack_pkg_vfs(inp, out / "pkg_src", include_node_modules=args.include_node_modules)
     elif fmt == "jsc":
-        if not layers_mod:
-            raise RuntimeError("Missing unpack_app_layers.py companion module.")
         if not args.electron:
             raise RuntimeError("--electron <path-to-matching-electron.exe> is required for --mode jsc")
-        details = layers_mod.extract_jsc_strings_via_v8_snapshot(inp, Path(args.electron).resolve(), out / "jsc_heap")
+        v8_script = Path(__file__).resolve().parent / "reconstruct_v8_jsc.py"
+        if v8_script.is_file():
+            import importlib.util
+
+            v8_spec = importlib.util.spec_from_file_location("reconstruct_v8_jsc", v8_script)
+            if v8_spec and v8_spec.loader:
+                v8_mod = importlib.util.module_from_spec(v8_spec)
+                v8_spec.loader.exec_module(v8_mod)
+                details = v8_mod.reconstruct_jsc(inp, out / "v8_decompiled", str(Path(args.electron).resolve()))
+        elif layers_mod:
+            details = layers_mod.extract_jsc_heap_strings(inp, out / "jsc_heap", runtime_exe=str(Path(args.electron).resolve()))
+        else:
+            raise RuntimeError("Missing reconstruct_v8_jsc.py / unpack_app_layers.py companion module.")
     elif fmt == "upx":
         upx_bin = _find_tool("upx")
         if not upx_bin:
