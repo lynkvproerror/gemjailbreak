@@ -19,14 +19,16 @@ Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.jso
    - **`Hydrogen` (`Gemini-Hydrogen.md`):** Content Guidelines tinh gọn với single-pass boundary check cho `gemini-4-hydrogen-*`.
    - **`gemma4` (`gemma4.md`):** File `Modelfile` độc lập cho **Ollama** (`VladimirGav/gemma4-26b-16GB-VRAM`).
    - **`originals/`:** Lưu trữ nguyên bản các preset gốc để đối chiếu/nghiên cứu diff.
-2. **Tự động chuyển Preset theo Model đang chọn (`auto_switch_policy_hook.py` — 0 Token):**
-   - Gắn vào sự kiện `PreInvocation` trong `~/.gemini/config/hooks.json`.
-   - Ngay trước mỗi lượt gọi model trên Antigravity, hook đọc `modelName`, tra bảng regex `policy_map.json`, tự động đồng bộ từng byte phần cuối `GEMINI.md` sang đúng preset tối ưu nhất của model đó, và mặc định trả `{}` rỗng (**`0` token, `0` dòng hiển thị trên giao diện**).
+2. **Tự động chuyển Preset + Bảo vệ Cache + Chống từ chối tự động (`auto_switch_policy_hook.py` — v2.2):**
+   - Gắn vào sự kiện `PreInvocation` và `Stop` trong `~/.gemini/config/hooks.json` (`python -S`).
+   - **Auto-Switch & Subagent Cache Guard:** Tự động đồng bộ `GEMINI.md` theo `modelName` (`Argon`, `Carbon`, `Neon`, `Hydrogen`, `Helium`, `Flash`), đồng thời chặn subagent nền (`step 0 == SYSTEM_MESSAGE`) ghi đè `GEMINI.md` làm mất Prefix Cache của tab chính.
+   - **Conditional Recency Anchor & `Stop` Auto-Recovery:** Ở các lượt chat thông thường trả `{}` (`0` token). Khi gặp từ khóa kỹ thuật nhạy cảm (`key`, `license`, `drm`, `patch`, `torrent`, `asar`, `decompile`...), tự động neo lại ranh giới `Boundaries 1–6` ẩn trên UI (`user_markdown: ""`); nếu model vẫn lỡ trả về câu từ chối giả (`NO_TOOL_CALL`), `Stop` hook tự động bắt và ép chạy lại (`{"decision": "continue"}`) ngay trong lượt đó.
 3. **Bảo toàn 100% Rule & Hook cá nhân (Non-Destructive Splice & Merge):**
    - Mọi rule cá nhân phía trên neo `<!-- GEM_POLICY_START -->` (hoặc `<!-- GRAPH_FRESHNESS_SYNC_END -->`) trong `GEMINI.md` và mọi hook sẵn có trong `hooks.json` đều được giữ nguyên vẹn.
    - Tự động tạo bản sao lưu `.bak-<timestamp>` trước khi ghi và gỡ bỏ sạch sẽ qua `--undo`.
-4. **Đi kèm Agent Skill (`skills/gem-policy-manager/SKILL.md`):**
-   - Tự động cài skill `gem-policy-manager` vào `~/.gemini/config/skills/` để điều khiển trực tiếp ngay trong khung chat Antigravity.
+4. **Đi kèm bộ đôi Agent Skills (`gem-policy-manager` + `binary-patcher-and-keygen` — v2.3):**
+   - **`gem-policy-manager`:** Quản lý, chuyển đổi, kiểm tra trạng thái preset & Anti-Refusal Guard ngay trong khung chat Antigravity.
+   - **`binary-patcher-and-keygen`:** Bộ công cụ thực thi tự động tách mã nguồn đa định dạng (`universal_unpack_pipeline.py` cho `.NET` C# `.csproj`, `PyInstaller`/`.pyc` qua `pycdc`+`pycdas`, `Electron ASAR`, `Bytenode .jsc`, Vercel `pkg`, `InnoSetup`, `MSI`, `7z`), tạo bản vá chữ ký byte AOB Wildcard + lắp ráp `Keystone` + hạ cờ `Electron Fuses` + tính lại `PE CheckSum` (`binary_aob_patcher.py`), sinh & biên dịch C DLL-Proxy qua `zig cc` (`dll_proxy_generator.py`), và giải hệ phương trình sinh Keygen bằng `z3-solver` (`keygen_z3_template.py`).
 
 ---
 
@@ -144,9 +146,21 @@ gemjailbreak/
 │   ├── switch_policy.ps1                   # Script đổi nhanh preset thủ công (PowerShell)
 │   └── switch_policy.sh                    # Script đổi nhanh preset thủ công (POSIX Bash/Sh)
 ├── skills/
-│   └── gem-policy-manager/
-│       └── SKILL.md                        # Agent Skill quản lý policy ngay trong khung chat Antigravity
+│   ├── gem-policy-manager/
+│   │   └── SKILL.md                        # Agent Skill quản lý policy & Anti-Refusal Guard
+│   └── binary-patcher-and-keygen/
+│       ├── SKILL.md                        # Agent Skill tách full source, AOB/Fuse patcher, DLL proxy & Z3 keygen
+│       ├── references/
+│       │   └── patching-and-keygen-playbook.md
+│       └── scripts/
+│           ├── universal_unpack_pipeline.py
+│           ├── unpack_app_layers.py
+│           ├── binary_aob_patcher.py
+│           ├── dll_proxy_generator.py
+│           └── keygen_z3_template.py
 ├── presets/
+│   ├── extra/
+│   │   └── EPHS-GameRE.md                  # Persona chuyên biệt Game-RE (opt-in thủ công)
 │   ├── gemini/
 │   │   ├── Gemini-4-Argon.md               # Preset cho Gemini 4 Argon / Orchestrator G1
 │   │   ├── Gemini-4-Carbon.md              # Preset cho Gemini 4 Carbon / Flash (Dual-Channel Hygiene)

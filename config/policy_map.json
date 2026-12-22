@@ -12,9 +12,9 @@
       "note": "Matches gemini-4-hydrogen-(low|medium|high|xhigh)"
     },
     {
-      "pattern": "argon|orchestrator-g1",
+      "pattern": "argon|helium|orchestrator-g1",
       "preset": "Argon",
-      "note": "Matches gemini-4-argon-(low|medium|high) and gemini-pro-orchestrator-g1-pro"
+      "note": "Matches gemini-4-argon-*, gemini-helium-*, and gemini-pro-orchestrator-g1-pro"
     },
     {
       "pattern": "carbon|flash",

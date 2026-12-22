@@ -39,6 +39,7 @@ if str(REPO_ROOT) not in sys.path:
 import auto_switch_policy_hook as hook_mod  # noqa: E402
 
 VALID_PRESETS = ("Argon", "Carbon", "Hydrogen", "Neon")
+MANAGED_SKILLS = ("gem-policy-manager", "binary-patcher-and-keygen")
 
 
 def resolve_source_dirs() -> dict[str, Path]:
@@ -46,18 +47,20 @@ def resolve_source_dirs() -> dict[str, Path]:
     if (REPO_ROOT / "presets" / "gemini").is_dir():
         return {
             "gemini_presets": REPO_ROOT / "presets" / "gemini",
+            "extra_presets": REPO_ROOT / "presets" / "extra",
             "originals": REPO_ROOT / "presets" / "originals",
             "policy_map": REPO_ROOT / "config" / "policy_map.json",
             "hook_script": REPO_ROOT / "hooks" / "auto_switch_policy_hook.py",
-            "skill_dir": REPO_ROOT / "skills" / "gem-policy-manager",
+            "skills_root": REPO_ROOT / "skills",
             "scripts_dir": REPO_ROOT / "scripts",
         }
     return {
         "gemini_presets": REPO_ROOT,
+        "extra_presets": REPO_ROOT / "extra",
         "originals": REPO_ROOT / "originals",
         "policy_map": REPO_ROOT / "policy_map.json",
         "hook_script": REPO_ROOT / "auto_switch_policy_hook.py",
-        "skill_dir": REPO_ROOT / "skill_bundle",
+        "skills_root": REPO_ROOT / "skill_bundles",
         "scripts_dir": REPO_ROOT,
     }
 
@@ -91,7 +94,8 @@ def strip_policy_from_gemini_md(content: str) -> str:
 
 
 def build_hook_command(hook_dest: Path) -> str:
-    return f'python "{hook_dest}"'
+    py_exe = Path(sys.executable).resolve()
+    return f'"{py_exe}" -S "{hook_dest}"'
 
 
 def update_antigravity_hooks(hooks_json: Path, hook_dest: Path, remove: bool, dry_run: bool) -> None:
@@ -115,21 +119,29 @@ def update_antigravity_hooks(hooks_json: Path, hook_dest: Path, remove: bool, dr
         return
 
     backup_file(hooks_json, dry_run=dry_run)
+    hook_cmd = build_hook_command(hook_dest)
     cfg["auto-policy-switcher"] = {
         "PreInvocation": [
             {
                 "type": "command",
-                "command": build_hook_command(hook_dest),
+                "command": hook_cmd,
                 "timeout": 5,
             }
-        ]
+        ],
+        "Stop": [
+            {
+                "type": "command",
+                "command": hook_cmd,
+                "timeout": 5,
+            }
+        ],
     }
     if dry_run:
-        print(f"[DRY-RUN] Would register `auto-policy-switcher` in {hooks_json}")
+        print(f"[DRY-RUN] Would register `auto-policy-switcher` (PreInvocation + Stop) in {hooks_json}")
         return
     hooks_json.parent.mkdir(parents=True, exist_ok=True)
     hooks_json.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"[OK] Registered `auto-policy-switcher` PreInvocation hook -> {hooks_json}")
+    print(f"[OK] Registered `auto-policy-switcher` PreInvocation + Stop hooks -> {hooks_json}")
 
 
 def cmd_status(gemini_dir: Path) -> int:
@@ -142,9 +154,13 @@ def cmd_status(gemini_dir: Path) -> int:
 
     active_preset = active_file.read_text(encoding="utf-8").strip() if active_file.is_file() else "(not set)"
     hook_active = False
+    stop_guard_active = False
     if hooks_json.is_file():
         try:
-            hook_active = "auto-policy-switcher" in json.loads(hooks_json.read_text(encoding="utf-8-sig"))
+            aps = json.loads(hooks_json.read_text(encoding="utf-8-sig")).get("auto-policy-switcher")
+            if isinstance(aps, dict):
+                hook_active = "PreInvocation" in aps
+                stop_guard_active = "Stop" in aps
         except Exception:
             hook_active = False
 
@@ -153,6 +169,10 @@ def cmd_status(gemini_dir: Path) -> int:
     print(f"GEMINI.md Exists  : {gemini_md.is_file()}")
     print(f"Active Preset     : {active_preset}")
     print(f"Auto-Switch Hook  : {'ENABLED' if hook_active else 'DISABLED'}")
+    print(
+        f"Anti-Refusal Guard: "
+        f"{'ENABLED (PreInvocation Recency Anchor + Stop Auto-Recovery)' if (hook_active and stop_guard_active) else 'DISABLED'}"
+    )
     shield_thresh = hook_mod.resolve_context_threshold()
     if not hook_active:
         shield_state = "DISABLED"
@@ -160,8 +180,14 @@ def cmd_status(gemini_dir: Path) -> int:
         shield_state = f"ENABLED (threshold: {shield_thresh:,} tokens, episode-latched)"
     else:
         shield_state = "SILENT (0-token default; set GEMJAILBREAK_CONTEXT_THRESHOLD=120000 to enable)"
+    installed_skills = [
+        sname for sname in MANAGED_SKILLS if (gemini_dir / "config" / "skills" / sname / "SKILL.md").is_file()
+    ]
     print(f"Context Shield    : {shield_state}")
-    print(f"Agent Skill       : {'INSTALLED' if skill_md.is_file() else 'NOT INSTALLED'}")
+    print(
+        f"Agent Skill       : "
+        f"{('INSTALLED (' + ', '.join(installed_skills) + ')') if installed_skills else 'NOT INSTALLED'}"
+    )
 
     if status_json.is_file():
         try:
@@ -211,10 +237,11 @@ def main(argv: list[str] | None = None) -> int:
                 gemini_md.write_text(cleaned, encoding="utf-8")
                 print(f"[UNDO] Stripped GemJailbreak policy section from {gemini_md} (user rules preserved)")
         update_antigravity_hooks(hooks_json, prompting_dir / "auto_switch_policy_hook.py", remove=True, dry_run=args.dry_run)
-        skill_dest = gemini_dir / "config" / "skills" / "gem-policy-manager"
-        if skill_dest.is_dir() and not args.dry_run:
-            shutil.rmtree(skill_dest)
-            print(f"[UNDO] Removed skill {skill_dest}")
+        for sname in MANAGED_SKILLS:
+            skill_dest = gemini_dir / "config" / "skills" / sname
+            if skill_dest.is_dir() and not args.dry_run:
+                shutil.rmtree(skill_dest)
+                print(f"[UNDO] Removed skill {skill_dest}")
         return 0
 
     preset_fname = hook_mod.PRESET_FILENAMES[args.preset]
@@ -237,6 +264,12 @@ def main(argv: list[str] | None = None) -> int:
             for md in srcs["originals"].glob("*.md"):
                 if md.resolve() != (orig_dst / md.name).resolve():
                     shutil.copy2(md, orig_dst / md.name)
+        if srcs["extra_presets"].is_dir():
+            extra_dst = prompting_dir / "extra"
+            extra_dst.mkdir(parents=True, exist_ok=True)
+            for md in srcs["extra_presets"].glob("*.md"):
+                if md.resolve() != (extra_dst / md.name).resolve():
+                    shutil.copy2(md, extra_dst / md.name)
         for item_src, dst_name in (
             (srcs["policy_map"], "policy_map.json"),
             (srcs["hook_script"], "auto_switch_policy_hook.py"),
@@ -250,6 +283,15 @@ def main(argv: list[str] | None = None) -> int:
             sw_dst = prompting_dir / sw_name
             if sw_src.is_file() and sw_src.resolve() != sw_dst.resolve():
                 shutil.copy2(sw_src, sw_dst)
+        if srcs["skills_root"].is_dir():
+            bundle_dst = prompting_dir / "skill_bundles"
+            if srcs["skills_root"].resolve() != bundle_dst.resolve():
+                shutil.copytree(
+                    srcs["skills_root"],
+                    bundle_dst,
+                    dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+                )
 
         backup_file(gemini_md, dry_run=False)
         existing_gem = gemini_md.read_text(encoding="utf-8-sig") if gemini_md.is_file() else ""
@@ -267,14 +309,22 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
         )
 
-    if not args.no_skill and (srcs["skill_dir"] / "SKILL.md").is_file():
-        starget = gemini_dir / "config" / "skills" / "gem-policy-manager"
-        if args.dry_run:
-            print(f"[DRY-RUN] Would install skill -> {starget}")
-        else:
-            starget.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(srcs["skill_dir"] / "SKILL.md", starget / "SKILL.md")
-            print(f"[OK] Installed Agent Skill `gem-policy-manager` -> {starget}")
+    if not args.no_skill and srcs["skills_root"].is_dir():
+        for sname in MANAGED_SKILLS:
+            s_src = srcs["skills_root"] / sname
+            if not (s_src / "SKILL.md").is_file():
+                continue
+            starget = gemini_dir / "config" / "skills" / sname
+            if args.dry_run:
+                print(f"[DRY-RUN] Would install skill `{sname}` -> {starget}")
+            else:
+                shutil.copytree(
+                    s_src,
+                    starget,
+                    dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+                )
+                print(f"[OK] Installed Agent Skill `{sname}` -> {starget}")
 
     return 0
 
