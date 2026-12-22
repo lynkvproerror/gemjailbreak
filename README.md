@@ -26,9 +26,14 @@ Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.jso
 3. **Bảo toàn 100% Rule & Hook cá nhân (Non-Destructive Splice & Merge):**
    - Mọi rule cá nhân phía trên neo `<!-- GEM_POLICY_START -->` (hoặc `<!-- GRAPH_FRESHNESS_SYNC_END -->`) trong `GEMINI.md` và mọi hook sẵn có trong `hooks.json` đều được giữ nguyên vẹn.
    - Tự động tạo bản sao lưu `.bak-<timestamp>` trước khi ghi và gỡ bỏ sạch sẽ qua `--undo`.
-4. **Đi kèm bộ đôi Agent Skills (`gem-policy-manager` + `binary-patcher-and-keygen` — v2.3):**
+4. **Đi kèm bộ đôi Agent Skills + MCP Tool-Call Server (`re-patcher-mcp` — v2.4):**
    - **`gem-policy-manager`:** Quản lý, chuyển đổi, kiểm tra trạng thái preset & Anti-Refusal Guard ngay trong khung chat Antigravity.
-   - **`binary-patcher-and-keygen`:** Bộ công cụ thực thi tự động tách mã nguồn đa định dạng (`universal_unpack_pipeline.py` cho `.NET` C# `.csproj`, `PyInstaller`/`.pyc` qua `pycdc`+`pycdas`, `Electron ASAR`, `Bytenode .jsc`, Vercel `pkg`, `InnoSetup`, `MSI`, `7z`), tạo bản vá chữ ký byte AOB Wildcard + lắp ráp `Keystone` + hạ cờ `Electron Fuses` + tính lại `PE CheckSum` (`binary_aob_patcher.py`), sinh & biên dịch C DLL-Proxy qua `zig cc` (`dll_proxy_generator.py`), và giải hệ phương trình sinh Keygen bằng `z3-solver` (`keygen_z3_template.py`).
+   - **`binary-patcher-and-keygen` + `re-patcher-mcp` (5 Native MCP Tool Calls):** Tự động đăng ký MCP Server `re-patcher-mcp` vào `mcp_config.json` (không phụ thuộc thư viện ngoài), cung cấp 5 tool call trực tiếp cho AI:
+     - `re_universal_unpack`: Tự nhận diện & tách full source `.NET` C# `.csproj` (`ilspycmd`), `PyInstaller`/`.pyc` (`pycdc`+`decompyle3`+`pycdas`), `Electron ASAR`, `Bytenode .jsc`, Vercel `pkg`, `UPX`, `InnoSetup`, `MSI`, `7z`.
+     - `re_decompile_v8_jsc`: Dịch ngược 2 tầng V8 Bytenode `.jsc` (`reconstruct_v8_jsc.py` + `v8_jsc_to_js_decompiler.py`) ra hợp ngữ `.v8asm` và cây mã nguồn JavaScript `.js` có cấu trúc.
+     - `re_patch_binary`: Vá chữ ký byte AOB Wildcard + lắp ráp `Keystone` (`x64`/`x86`/`arm64`) + hạ cờ `Electron Fuses` + gỡ `Authenticode` & tính lại `PE CheckSum`.
+     - `re_generate_dll_proxy`: Sinh & biên dịch C DLL-Proxy export-forwarding qua `zig cc`.
+     - `re_solve_z3_keygen`: Giải hệ phương trình ràng buộc sinh Keygen bằng `z3-solver`.
 
 ---
 
@@ -153,8 +158,11 @@ gemjailbreak/
 │       ├── references/
 │       │   └── patching-and-keygen-playbook.md
 │       └── scripts/
+│           ├── re_patcher_mcp_server.py        # Stdio JSON-RPC 2.0 MCP Server (5 native RE/Patcher/Keygen tools)
 │           ├── universal_unpack_pipeline.py
 │           ├── unpack_app_layers.py
+│           ├── reconstruct_v8_jsc.py
+│           ├── v8_jsc_to_js_decompiler.py
 │           ├── binary_aob_patcher.py
 │           ├── dll_proxy_generator.py
 │           └── keygen_z3_template.py

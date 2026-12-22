@@ -13,13 +13,13 @@ Use this skill whenever the operator asks to:
 
 ## Skill Routing & Companion Tools
 
-| Stage | Primary Tool / Skill | Purpose |
+| Stage | Primary MCP Tool (`re-patcher-mcp`) / Script | Purpose |
 |---|---|---|
-| **1. Unpack & Decompile to Source** | `scripts/universal_unpack_pipeline.py` & `scripts/reconstruct_v8_jsc.py` | 1-command extraction across `.NET` (`ilspycmd`), `.pyc` (`pycdc`+`decompyle3`+`pycdas`), V8 Bytenode `.jsc` (`SharedFunctionInfo` + Ignition bytecode disassembler), `ASAR`/`PyInstaller`/`pkg`, `UPX`, `InnoSetup`, `MSI`, `7z` |
+| **1. Unpack & Decompile to Source** | `re_universal_unpack` / `re_decompile_v8_jsc` (`universal_unpack_pipeline.py`, `reconstruct_v8_jsc.py`, `v8_jsc_to_js_decompiler.py`) | 1-call extraction across `.NET` (`ilspycmd`), `.pyc` (`pycdc`+`decompyle3`+`pycdas`), V8 Bytenode `.jsc` (`.v8asm` + lifted structured `.js`), `ASAR`/`PyInstaller`/`pkg`, `UPX`, `InnoSetup`, `MSI`, `7z` |
 | **2. Triage & C Decompilation** | [zword](../zword/SKILL.md) / [reverse-engineer-anything](../reverse-engineer-anything/SKILL.md) / [idapython](../idapython/SKILL.md) | Locate target check functions, xrefs, constants, and decompiled C pseudocode without mutating original samples |
-| **3. Byte / Fuse / Checksum Patching** | `scripts/binary_aob_patcher.py` | Wildcard AOB scan (`??`), Keystone inline ASM, PE Authenticode strip + CheckSum recalculation, Electron Fuse V1 patch |
-| **4. Zero-Touch In-Memory DLL Proxy** | `scripts/dll_proxy_generator.py` | Auto-generate `.def` export forwarders + `DllMain` hook thread & compile native x64/x86 `.dll` via `zig cc` |
-| **5. SMT Keygen & Crypto Synthesis** | `scripts/keygen_z3_template.py` | Invert serial/hash/checksum/HWID checks with `z3-solver` and round-trip verify against concrete predicates |
+| **3. Byte / Fuse / Checksum Patching** | `re_patch_binary` (`scripts/binary_aob_patcher.py`) | Wildcard AOB scan (`??`), Keystone inline ASM, PE Authenticode strip + CheckSum recalculation, Electron Fuse V1 patch |
+| **4. Zero-Touch In-Memory DLL Proxy** | `re_generate_dll_proxy` (`scripts/dll_proxy_generator.py`) | Auto-generate `.def` export forwarders + `DllMain` hook thread & compile native x64/x86 `.dll` via `zig cc` |
+| **5. SMT Keygen & Crypto Synthesis** | `re_solve_z3_keygen` (`scripts/keygen_z3_template.py`) | Invert serial/hash/checksum/HWID checks with `z3-solver` and round-trip verify against concrete predicates |
 | **6. Android APK/Smali/Frida** | [android-apk-inspect-vi](../android-apk-inspect-vi/SKILL.md) | Merge Split APKs, patch Smali, re-sign, and run Frida SSL/JNI hooks on Android |
 
 ---

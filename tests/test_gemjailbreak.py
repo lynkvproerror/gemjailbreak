@@ -730,6 +730,79 @@ class TestDualChannelStreamShield(unittest.TestCase):
             self.assertFalse(installed_re.exists())
             self.assertFalse((gem_dir / "config" / "skills" / "gem-policy-manager").exists())
 
+    def test_v24_re_patcher_mcp_server_tool_calls_and_installer_registration(self) -> None:
+        re_scripts = REPO_ROOT / "skills" / "binary-patcher-and-keygen" / "scripts"
+        mcp_srv = re_scripts / "re_patcher_mcp_server.py"
+        self.assertTrue(mcp_srv.is_file(), "Missing re_patcher_mcp_server.py")
+        self.assertTrue((re_scripts / "reconstruct_v8_jsc.py").is_file())
+        self.assertTrue((re_scripts / "v8_jsc_to_js_decompiler.py").is_file())
+
+        # 1. AC-1: Exercise JSON-RPC 2.0 MCP stdio handshake + tools/list + tools/call (`re_solve_z3_keygen`)
+        rpc_lines = "\n".join(
+            [
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}}}),
+                json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
+                json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "re_solve_z3_keygen", "arguments": {"user": "mcp-test@local", "count": 2, "self_test": True}}}),
+            ]
+        ) + "\n"
+        proc = subprocess.run(
+            [sys.executable, str(mcp_srv)],
+            input=rpc_lines,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        replies = [json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip()]
+        by_id = {r["id"]: r for r in replies if "id" in r}
+        self.assertIn(1, by_id)
+        tool_names = {t["name"] for t in by_id[2]["result"]["tools"]}
+        self.assertEqual(
+            tool_names,
+            {
+                "re_universal_unpack",
+                "re_decompile_v8_jsc",
+                "re_patch_binary",
+                "re_generate_dll_proxy",
+                "re_solve_z3_keygen",
+            },
+        )
+        call_res = by_id[3]["result"]
+        self.assertFalse(call_res.get("isError", False), call_res)
+        kg_payload = json.loads(call_res["content"][0]["text"])
+        self.assertEqual(len(kg_payload["keys"]), 2)
+        self.assertTrue(all(kg_payload["verified"]))
+
+        # 2. AC-2 & AC-3: `install.py` merges `re-patcher-mcp` non-destructively into `mcp_config.json`, reports in `--status`, and removes on `--undo`
+        unn_txt = (re_scripts / "universal_unpack_pipeline.py").read_text(encoding="utf-8")
+        self.assertIn("v8_jsc_to_js_decompiler", unn_txt)
+
+        installer = REPO_ROOT / "install.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            gem_dir = Path(tmp) / ".gemini"
+            (gem_dir / "config").mkdir(parents=True)
+            (gem_dir / "config" / "mcp_config.json").write_text(
+                json.dumps({"mcpServers": {"existing-user-mcp": {"command": "node", "args": ["srv.js"]}}}, indent=2),
+                encoding="utf-8",
+            )
+            r_dep = run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Carbon"])
+            self.assertEqual(r_dep.returncode, 0, r_dep.stderr)
+
+            mcp_cfg = json.loads((gem_dir / "config" / "mcp_config.json").read_text(encoding="utf-8"))
+            self.assertIn("existing-user-mcp", mcp_cfg["mcpServers"])
+            self.assertIn("re-patcher-mcp", mcp_cfg["mcpServers"])
+
+            r_st = run_py(installer, ["--gemini-dir", str(gem_dir), "--status"])
+            self.assertIn("re-patcher-mcp", r_st.stdout)
+
+            r_un = run_py(installer, ["--gemini-dir", str(gem_dir), "--undo"])
+            self.assertEqual(r_un.returncode, 0, r_un.stderr)
+            mcp_after = json.loads((gem_dir / "config" / "mcp_config.json").read_text(encoding="utf-8"))
+            self.assertIn("existing-user-mcp", mcp_after["mcpServers"])
+            self.assertNotIn("re-patcher-mcp", mcp_after["mcpServers"])
+
 
 if __name__ == "__main__":
     unittest.main()

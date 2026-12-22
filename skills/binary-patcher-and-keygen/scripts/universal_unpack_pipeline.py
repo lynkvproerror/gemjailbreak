@@ -299,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.electron:
             raise RuntimeError("--electron <path-to-matching-electron.exe> is required for --mode jsc")
         v8_script = Path(__file__).resolve().parent / "reconstruct_v8_jsc.py"
+        v8_lift_script = Path(__file__).resolve().parent / "v8_jsc_to_js_decompiler.py"
         if v8_script.is_file():
             import importlib.util
 
@@ -306,7 +307,18 @@ def main(argv: list[str] | None = None) -> int:
             if v8_spec and v8_spec.loader:
                 v8_mod = importlib.util.module_from_spec(v8_spec)
                 v8_spec.loader.exec_module(v8_mod)
-                details = v8_mod.reconstruct_jsc(inp, out / "v8_decompiled", str(Path(args.electron).resolve()))
+                v8_dir = out / "v8_decompiled"
+                details = v8_mod.reconstruct_jsc(inp, v8_dir, str(Path(args.electron).resolve()))
+                if v8_lift_script.is_file():
+                    l_spec = importlib.util.spec_from_file_location("v8_jsc_to_js_decompiler", v8_lift_script)
+                    if l_spec and l_spec.loader:
+                        l_mod = importlib.util.module_from_spec(l_spec)
+                        l_spec.loader.exec_module(l_mod)
+                        details["lifted_javascript"] = l_mod.decompile_jsc_bundle_to_js_tree(
+                            inp,
+                            v8_dir / f"{inp.stem}_functions.json",
+                            v8_dir / "js_source",
+                        )
         elif layers_mod:
             details = layers_mod.extract_jsc_heap_strings(inp, out / "jsc_heap", runtime_exe=str(Path(args.electron).resolve()))
         else:

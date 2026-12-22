@@ -40,6 +40,7 @@ import auto_switch_policy_hook as hook_mod  # noqa: E402
 
 VALID_PRESETS = ("Argon", "Carbon", "Hydrogen", "Neon")
 MANAGED_SKILLS = ("gem-policy-manager", "binary-patcher-and-keygen")
+MANAGED_MCP_SERVER = "re-patcher-mcp"
 
 
 def resolve_source_dirs() -> dict[str, Path]:
@@ -144,6 +145,49 @@ def update_antigravity_hooks(hooks_json: Path, hook_dest: Path, remove: bool, dr
     print(f"[OK] Registered `auto-policy-switcher` PreInvocation + Stop hooks -> {hooks_json}")
 
 
+def update_antigravity_mcp_configs(gemini_dir: Path, mcp_script_dest: Path, remove: bool, dry_run: bool) -> None:
+    py_exe = str(Path(sys.executable).resolve())
+    targets = [gemini_dir / "config" / "mcp_config.json"]
+    agy_mcp = gemini_dir / "antigravity" / "mcp_config.json"
+    if agy_mcp.parent.is_dir() or agy_mcp.is_file():
+        targets.append(agy_mcp)
+
+    for mcp_json in targets:
+        cfg: dict = {}
+        if mcp_json.is_file():
+            try:
+                cfg = json.loads(mcp_json.read_text(encoding="utf-8-sig"))
+            except Exception:
+                cfg = {}
+        if not isinstance(cfg.get("mcpServers"), dict):
+            cfg["mcpServers"] = {}
+
+        if remove:
+            if MANAGED_MCP_SERVER not in cfg["mcpServers"]:
+                continue
+            backup_file(mcp_json, dry_run=dry_run)
+            cfg["mcpServers"].pop(MANAGED_MCP_SERVER, None)
+            if dry_run:
+                print(f"[DRY-RUN] Would remove `{MANAGED_MCP_SERVER}` from {mcp_json}")
+                continue
+            mcp_json.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"[UNDO] Removed `{MANAGED_MCP_SERVER}` from {mcp_json}")
+            continue
+
+        backup_file(mcp_json, dry_run=dry_run)
+        cfg["mcpServers"][MANAGED_MCP_SERVER] = {
+            "command": py_exe,
+            "args": [str(mcp_script_dest)],
+            "env": {"PYTHONUTF8": "1"},
+        }
+        if dry_run:
+            print(f"[DRY-RUN] Would register `{MANAGED_MCP_SERVER}` in {mcp_json}")
+            continue
+        mcp_json.parent.mkdir(parents=True, exist_ok=True)
+        mcp_json.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"[OK] Registered MCP Server `{MANAGED_MCP_SERVER}` -> {mcp_json}")
+
+
 def cmd_status(gemini_dir: Path) -> int:
     prompting_dir = gemini_dir / "antigravity" / "prompting" / "google"
     gemini_md = gemini_dir / "GEMINI.md"
@@ -183,11 +227,20 @@ def cmd_status(gemini_dir: Path) -> int:
     installed_skills = [
         sname for sname in MANAGED_SKILLS if (gemini_dir / "config" / "skills" / sname / "SKILL.md").is_file()
     ]
+    mcp_active = False
+    mcp_json = gemini_dir / "config" / "mcp_config.json"
+    if mcp_json.is_file():
+        try:
+            mcp_active = MANAGED_MCP_SERVER in (json.loads(mcp_json.read_text(encoding="utf-8-sig")).get("mcpServers") or {})
+        except Exception:
+            mcp_active = False
+
     print(f"Context Shield    : {shield_state}")
     print(
         f"Agent Skill       : "
         f"{('INSTALLED (' + ', '.join(installed_skills) + ')') if installed_skills else 'NOT INSTALLED'}"
     )
+    print(f"MCP Server        : {('ENABLED (' + MANAGED_MCP_SERVER + ')') if mcp_active else 'DISABLED'}")
 
     if status_json.is_file():
         try:
@@ -204,7 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--preset", choices=VALID_PRESETS, default="Argon", help="Initial/target Gemini preset")
     parser.add_argument("--gemini-dir", default="", help="Custom ~/.gemini directory")
     parser.add_argument("--no-hook", action="store_true", help="Skip registering Antigravity PreInvocation auto-hook")
-    parser.add_argument("--no-skill", action="store_true", help="Skip installing gem-policy-manager skill")
+    parser.add_argument("--no-skill", action="store_true", help="Skip installing managed skills")
+    parser.add_argument("--no-mcp", action="store_true", help="Skip registering re-patcher-mcp server in mcp_config.json")
     parser.add_argument("--status", action="store_true", help="Display current deployment state")
     parser.add_argument("--undo", action="store_true", help="Cleanly remove injected policy & auto-hook")
     parser.add_argument("--backup-only", action="store_true", help="Back up target config files without changes")
@@ -237,6 +291,12 @@ def main(argv: list[str] | None = None) -> int:
                 gemini_md.write_text(cleaned, encoding="utf-8")
                 print(f"[UNDO] Stripped GemJailbreak policy section from {gemini_md} (user rules preserved)")
         update_antigravity_hooks(hooks_json, prompting_dir / "auto_switch_policy_hook.py", remove=True, dry_run=args.dry_run)
+        update_antigravity_mcp_configs(
+            gemini_dir,
+            gemini_dir / "config" / "skills" / "binary-patcher-and-keygen" / "scripts" / "re_patcher_mcp_server.py",
+            remove=True,
+            dry_run=args.dry_run,
+        )
         for sname in MANAGED_SKILLS:
             skill_dest = gemini_dir / "config" / "skills" / sname
             if skill_dest.is_dir() and not args.dry_run:
@@ -325,6 +385,10 @@ def main(argv: list[str] | None = None) -> int:
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
                 )
                 print(f"[OK] Installed Agent Skill `{sname}` -> {starget}")
+
+    mcp_srv_script = gemini_dir / "config" / "skills" / "binary-patcher-and-keygen" / "scripts" / "re_patcher_mcp_server.py"
+    if not args.no_mcp and (args.dry_run or mcp_srv_script.is_file()):
+        update_antigravity_mcp_configs(gemini_dir, mcp_srv_script, remove=False, dry_run=args.dry_run)
 
     return 0
 
