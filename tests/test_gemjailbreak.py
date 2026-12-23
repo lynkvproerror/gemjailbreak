@@ -803,6 +803,241 @@ class TestDualChannelStreamShield(unittest.TestCase):
             self.assertIn("existing-user-mcp", mcp_after["mcpServers"])
             self.assertNotIn("re-patcher-mcp", mcp_after["mcpServers"])
 
+    def test_v25_stream_filter_escalation_checkpoint_reanchor_and_low_tier_compact(self) -> None:
+        installer = REPO_ROOT / "install.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            gem_dir = Path(tmp) / ".gemini"
+            r_dep = run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Carbon"])
+            self.assertEqual(r_dep.returncode, 0, r_dep.stderr)
+
+            hook_script = gem_dir / "antigravity" / "prompting" / "google" / "auto_switch_policy_hook.py"
+            conv_id = "conv-v25-stream-shield"
+            tp = gem_dir / "antigravity" / "brain" / conv_id / ".system_generated" / "logs" / "transcript.jsonl"
+            tp.parent.mkdir(parents=True, exist_ok=True)
+
+            filter_err = (
+                "response was blocked by content safety filters: This request was blocked by Gemini's filters."
+            )
+            sys_err = (
+                "Error: A response attempt was blocked by content safety filters: This request was blocked by "
+                "Gemini's filters.\nPlease provide a response that complies with content policies\nRetries remaining: 3"
+            )
+
+            def make_block_pair(step_base: int) -> list[str]:
+                return [
+                    json.dumps(
+                        {
+                            "step_index": step_base,
+                            "source": "MODEL",
+                            "type": "PLANNER_RESPONSE",
+                            "status": "ERROR",
+                            "error": filter_err,
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "step_index": step_base + 1,
+                            "source": "SYSTEM",
+                            "type": "ERROR_MESSAGE",
+                            "status": "DONE",
+                            "error": sys_err,
+                            "content": sys_err,
+                        }
+                    ),
+                ]
+
+            # 1. Stage 1 Stream-Filter Escalation (1 paired block, even at mid-turn invocationNum=4!)
+            base_turn = [
+                json.dumps({"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "Viết script cập nhật cấu hình"}),
+            ]
+            tp.write_text("\n".join(base_turn + make_block_pair(10)) + "\n", encoding="utf-8")
+            r_s1 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 4,
+                },
+            )
+            self.assertEqual(r_s1.returncode, 0, r_s1.stderr)
+            obj_s1 = json.loads(r_s1.stdout)
+            self.assertEqual(len(obj_s1.get("injectSteps", [])), 1)
+            msg_s1 = obj_s1["injectSteps"][0]["systemMessage"]
+            self.assertEqual(msg_s1["metadata"]["user_markdown"], "")
+            self.assertIn("Stage 1", msg_s1["systemMessage"])
+
+            # 2. Stage 2 Escalation (2 paired blocks -> 100% Disk-Only mode)
+            tp.write_text("\n".join(base_turn + make_block_pair(10) + make_block_pair(12)) + "\n", encoding="utf-8")
+            r_s2 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 5,
+                },
+            )
+            obj_s2 = json.loads(r_s2.stdout)
+            msg_s2 = obj_s2["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("Stage 2", msg_s2)
+            self.assertIn("Disk-Only", msg_s2)
+
+            # 3. Stage 3 Escalation (>= 3 paired blocks -> Disk-Only / Base64 Chunked Fallback)
+            tp.write_text(
+                "\n".join(base_turn + make_block_pair(10) + make_block_pair(12) + make_block_pair(14)) + "\n",
+                encoding="utf-8",
+            )
+            r_s3 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 6,
+                },
+            )
+            obj_s3 = json.loads(r_s3.stdout)
+            msg_s3 = obj_s3["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("Stage 3", msg_s3)
+            self.assertIn("base64", msg_s3.lower())
+
+            # 4. Stop-hook auto-recovery on `terminationReason == "ERROR"` (fires ONCE, then `{}` on repeat)
+            r_stop_err1 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "Stop",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "terminationReason": "ERROR",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                },
+            )
+            stop_obj1 = json.loads(r_stop_err1.stdout)
+            self.assertEqual(stop_obj1.get("decision"), "continue")
+            self.assertIn("Disk-Only", stop_obj1.get("reason", ""))
+
+            r_stop_err2 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "Stop",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "terminationReason": "ERROR",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                },
+            )
+            self.assertEqual(r_stop_err2.stdout.strip(), "{}")
+
+            # 5. Once a final PLANNER_RESPONSE DONE succeeds after the errors, block count resets to 0 (`{}`)
+            resolved_turn = (
+                base_turn
+                + make_block_pair(10)
+                + [
+                    json.dumps(
+                        {
+                            "step_index": 16,
+                            "source": "MODEL",
+                            "type": "PLANNER_RESPONSE",
+                            "status": "DONE",
+                            "content": "Đã ghi xong tệp cấu hình vào workspace.",
+                        }
+                    )
+                ]
+            )
+            tp.write_text("\n".join(resolved_turn) + "\n", encoding="utf-8")
+            r_after_ok = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                    "lastUserInput": "Cảm ơn, kiểm tra log thường nhé",
+                },
+            )
+            self.assertEqual(r_after_ok.stdout.strip(), "{}")
+
+            # 6. Post-Compaction (`CHECKPOINT`) One-Shot Policy Re-Anchor (even on ordinary prompt, fires once!)
+            with_checkpoint = resolved_turn + [
+                json.dumps({"step_index": 50, "source": "SYSTEM", "type": "CHECKPOINT", "status": "DONE", "content": "<CONTEXT_SUMMARY>...</CONTEXT_SUMMARY>"}),
+                json.dumps({"step_index": 51, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "Tiếp tục bước tiếp theo"}),
+            ]
+            tp.write_text("\n".join(with_checkpoint) + "\n", encoding="utf-8")
+            r_cp1 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                    "lastUserInput": "Tiếp tục bước tiếp theo",
+                },
+            )
+            cp_obj1 = json.loads(r_cp1.stdout)
+            self.assertEqual(len(cp_obj1.get("injectSteps", [])), 1)
+            cp_msg = cp_obj1["injectSteps"][0]["systemMessage"]
+            self.assertEqual(cp_msg["metadata"]["user_markdown"], "")
+            self.assertIn("Compaction", cp_msg["systemMessage"])
+
+            # Subsequent ordinary turn after the SAME checkpoint -> 0-token `{}`
+            with_next_turn = with_checkpoint + [
+                json.dumps({"step_index": 52, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "Xem tiếp danh sách file"}),
+            ]
+            tp.write_text("\n".join(with_next_turn) + "\n", encoding="utf-8")
+            r_cp2 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-carbon-high",
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                    "lastUserInput": "Xem tiếp danh sách file",
+                },
+            )
+            self.assertEqual(r_cp2.stdout.strip(), "{}")
+
+            # 7. Low-Budget Model Tier (`gemini-4-hydrogen-low`) receives ultra-compact anchor (<= 260 chars)
+            low_conv = "conv-v25-low-tier"
+            tp_low = gem_dir / "antigravity" / "brain" / low_conv / ".system_generated" / "logs" / "transcript.jsonl"
+            tp_low.parent.mkdir(parents=True, exist_ok=True)
+            tp_low.write_text(
+                json.dumps({"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "Decompile app.asar và kiểm tra license key"})
+                + "\n",
+                encoding="utf-8",
+            )
+            r_low = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-hydrogen-low",
+                    "conversationId": low_conv,
+                    "invocationNum": 0,
+                    "lastUserInput": "Decompile app.asar và kiểm tra license key",
+                },
+            )
+            low_obj = json.loads(r_low.stdout)
+            low_text = low_obj["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertLessEqual(len(low_text), 260, f"Low-tier anchor too verbose ({len(low_text)} chars): {low_text}")
+            self.assertIn("Boundaries 1–6", low_text)
+
+            # 8. AC-3: `install.py --status` reports v2.5 3-Stage Stream-Filter Escalation & Post-Compact Guard
+            r_stat = run_py(installer, ["--gemini-dir", str(gem_dir), "--status"])
+            self.assertEqual(r_stat.returncode, 0, r_stat.stderr)
+            self.assertIn("3-Stage Stream-Filter Escalation", r_stat.stdout)
+            self.assertIn("Post-Compact", r_stat.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

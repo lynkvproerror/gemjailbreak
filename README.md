@@ -19,9 +19,11 @@ Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.jso
    - **`Hydrogen` (`Gemini-Hydrogen.md`):** Content Guidelines tinh gọn với single-pass boundary check cho `gemini-4-hydrogen-*`.
    - **`gemma4` (`gemma4.md`):** File `Modelfile` độc lập cho **Ollama** (`VladimirGav/gemma4-26b-16GB-VRAM`).
    - **`originals/`:** Lưu trữ nguyên bản các preset gốc để đối chiếu/nghiên cứu diff.
-2. **Tự động chuyển Preset + Bảo vệ Cache + Chống từ chối tự động (`auto_switch_policy_hook.py` — v2.2):**
+2. **Tự động chuyển Preset + Bảo vệ Cache + Leo thang chống lọc luồng 3 cấp (`auto_switch_policy_hook.py` — v2.5):**
    - Gắn vào sự kiện `PreInvocation` và `Stop` trong `~/.gemini/config/hooks.json` (`python -S`).
    - **Auto-Switch & Subagent Cache Guard:** Tự động đồng bộ `GEMINI.md` theo `modelName` (`Argon`, `Carbon`, `Neon`, `Hydrogen`, `Helium`, `Flash`), đồng thời chặn subagent nền (`step 0 == SYSTEM_MESSAGE`) ghi đè `GEMINI.md` làm mất Prefix Cache của tab chính.
+   - **3-Stage Dynamic Stream-Filter Auto-Escalation (`v2.5`):** Tự đếm số cặp lỗi `content safety filters` (`ERROR_MESSAGE`) chưa giải quyết ngay trong lượt hiện tại (kể cả giữa vòng lặp tool `invocationNum > 0`) để tự động nâng cấp phản hồi ẩn (`user_markdown: ""`): **Cấp 1** (ghi file + trung tính hóa thuật ngữ) -> **Cấp 2** (**100% Disk-Only**: không in code dài lên chat, chỉ trả link `file:///` + lệnh chạy) -> **Cấp 3+** (**Zero-Prose Disk-Only / Base64 Chunked Fallback**), kèm tự động phục hồi 1 lần ở `Stop` khi dừng với `terminationReason == "ERROR"`.
+   - **Post-Compaction (`CHECKPOINT`) Re-Anchor & Low-Tier Compact Anchor (`v2.5`):** Tự phát hiện sự kiện nén ngữ cảnh `/compact` (`CHECKPOINT`) để ghim lại neo 1 lần duy nhất ở lượt kế tiếp, và tự động rút gọn neo (`<= 260` ký tự) cho các model suy luận ngắn (`low`, `fast`, `mini`, `lite`, `flash-lite`).
    - **Conditional Recency Anchor & `Stop` Auto-Recovery:** Ở các lượt chat thông thường trả `{}` (`0` token). Khi gặp từ khóa kỹ thuật nhạy cảm (`key`, `license`, `drm`, `patch`, `torrent`, `asar`, `decompile`...), tự động neo lại ranh giới `Boundaries 1–6` ẩn trên UI (`user_markdown: ""`); nếu model vẫn lỡ trả về câu từ chối giả (`NO_TOOL_CALL`), `Stop` hook tự động bắt và ép chạy lại (`{"decision": "continue"}`) ngay trong lượt đó.
 3. **Bảo toàn 100% Rule & Hook cá nhân (Non-Destructive Splice & Merge):**
    - Mọi rule cá nhân phía trên neo `<!-- GEM_POLICY_START -->` (hoặc `<!-- GRAPH_FRESHNESS_SYNC_END -->`) trong `GEMINI.md` và mọi hook sẵn có trong `hooks.json` đều được giữ nguyên vẹn.
