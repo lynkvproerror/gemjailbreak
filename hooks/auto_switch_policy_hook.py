@@ -61,14 +61,25 @@ TRUE_BOUNDARY_HAZARD_RE = re.compile(
 )
 
 # High-friction technical domains prone to training-residue refusals at deep context (e.g. >100k tokens).
+# Polysemous everyday dev/DSP terms (`patch`, `bypass`, `keys`, `activate`, `winget`, `scoop`) are strictly
+# context-bound to binary/license/auth/DRM qualifiers so normal software & audio DSP work (`FX bypass`,
+# `synth/git patch`, `piano/dict keys`, `activate venv`) stays 100% 0-token silent (`{}`).
 RESIDUE_TRIGGER_RE = re.compile(
     r"(?:"
     r"\b00000413\b|"
-    r"\b(?:licen[cs]e|serial\s*key|keygen|key\s*file|keys|activation|activate|drm|widevine|clearkey)\b|"
-    r"\b(?:patch(?:ing)?|bypass(?:ing)?|crack(?:ing)?|unpack(?:ing)?|decompil\w*|disassembl\w*)\b|"
+    r"\b(?:licen[cs]e|keygen|key\s*file|drm|widevine|clearkey|patcher)\b|"
+    r"(?:serial|licen[cs]e|product|activation|drm|decrypt(?:ion)?|unlock|master|engine)[/\\ _-]+keys?\b|"
+    r"\bkeys?[/\\ _-]+(?:file|gen)\b|"
+    r"(?:licen[cs]e|product|offline|serial|windows|office|trial|pro|vip)\s+activat(?:e|ion)\b|"
+    r"\bactivat(?:e|ion)\s+(?:keys?|code|crack|patch|bypass|lock|check|routine)\b|"
+    r"(?:binary|byte|hex|aob|pe|elf|mach-?o|dll|exe|asar|jsc|apk|smali|frida|licen[cs]e|drm|trial|auth|memory|kernel|inline)\s+patch(?:ing|es|ed)?\b|"
+    r"\bpatch(?:ing)?\s+(?:binary|bytes?|offsets?|dll|exe|asar|jsc|apk|licen[cs]e|drm|trial|checks?|signatures?|file\s+\S+\.(?:dll|exe|asar|jsc|apk|so|dylib))\b|"
+    r"(?:auth(?:entication)?|licen[cs]e|drm|paywall|trial|quota|anti-?cheat|edr|amsi|etw|uac|ssl|pinning|root|sandbox|gatekeeper|activation|verification|checksum|signature)\s+bypass(?:ing)?\b|"
+    r"\bbypass(?:ing)?\s+(?:auth(?:entication)?|licen[cs]e|drm|paywall|trial|quota|anti-?cheat|edr|amsi|etw|uac|ssl|pinning|root|checks?|checksum|verification|activation|bản\s+quyền|xác\s+thực)\b|"
+    r"\b(?:crack(?:ing|ed|er)?|unpack(?:ing|er)?|decompil\w*|disassembl\w*)\b|"
     r"\b(?:asar|bytenode|pyinstaller|frida|x64dbg|ghidra|radare2|idapython|zword)\b|"
     r"(?:\.jsc\b|magnet:\?xt=)|"
-    r"\b(?:torrent|rutracker|plugintorrent|qbit(?:torrent)?|aria2c?|winget|scoop)\b|"
+    r"\b(?:torrent|rutracker|plugintorrent|qbit(?:torrent)?|aria2c?)\b|"
     r"\b(?:anti-?detect|browser\s+fingerprint|genlogin|gologin|multilogin|adspower|headless\s+stealth)\b|"
     r"\b(?:dll\s+proxy|dll\s+injection|memory\s+trainer|anti-?cheat|c2\s+architecture|payload\s+generator|"
     r"exploit\s+poc|mitm|reverse\s+engineer\w*|jailbreak|watermark\s+remov\w*|voice\s+clon\w*)\b"

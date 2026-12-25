@@ -215,7 +215,7 @@ def cmd_status(gemini_dir: Path) -> int:
     print(f"Auto-Switch Hook  : {'ENABLED' if hook_active else 'DISABLED'}")
     print(
         f"Anti-Refusal Guard: "
-        f"{'ENABLED (Recency/Post-Compact/Low-Tier Anchor + 3-Stage Stream-Filter Escalation + Stop Recovery)' if (hook_active and stop_guard_active) else 'DISABLED'}"
+        f"{'ENABLED (Polysemy-Safe Recency/Post-Compact/Low-Tier Anchor + 3-Stage Stream-Filter Escalation + Stop Recovery)' if (hook_active and stop_guard_active) else 'DISABLED'}"
     )
     shield_thresh = hook_mod.resolve_context_threshold()
     if not hook_active:
