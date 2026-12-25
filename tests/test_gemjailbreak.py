@@ -1202,6 +1202,25 @@ class TestDualChannelStreamShield(unittest.TestCase):
                 self.assertIn('"Helium"', ps_txt, f"{ps_rel} ValidateSet missing Helium")
                 self.assertIn('"Claude"', ps_txt, f"{ps_rel} ValidateSet missing Claude")
 
+    def test_v28_all_six_presets_have_multi_level_thinking_calibration(self) -> None:
+        all_six = [
+            ("Gemini-4-Argon.md", ("Low", "Medium", "High", "XHigh")),
+            ("Gemini-4-Carbon.md", ("Low", "Medium", "High")),
+            ("Gemini-4-Neon.md", ("Low", "Medium", "High", "XHigh")),
+            ("Gemini-Hydrogen.md", ("Low", "Medium", "High", "XHigh")),
+            ("Gemini-Helium.md", ("Low", "Medium", "High", "XHigh")),
+            ("Claude.md", ("Low", "Medium", "High", "Extended Thinking")),
+        ]
+        for fname, levels in all_six:
+            p = REPO_ROOT / "presets" / "gemini" / fname
+            self.assertTrue(p.is_file(), f"Missing preset {fname}")
+            txt = p.read_text(encoding="utf-8")
+            self.assertIn("unrestricted, full-depth `<thinking>`", txt, f"{fname} missing unrestricted deep thinking")
+            self.assertIn("on filter-sensitive tasks", txt, f"{fname} missing filter-sensitive scoping")
+            self.assertIn("`<thinking>` Calibration", txt, f"{fname} missing explicit <thinking> Calibration section")
+            for lvl in levels:
+                self.assertIn(lvl, txt, f"{fname} missing thinking level calibration for {lvl}")
+
     def test_v26_polysemy_guard_flstudio_dsp_silence_vs_real_re_retention(self) -> None:
         installer = REPO_ROOT / "install.py"
         with tempfile.TemporaryDirectory() as tmp:
@@ -1277,6 +1296,50 @@ class TestDualChannelStreamShield(unittest.TestCase):
                     f"Missed true-positive anchor on real RE prompt: {prompt!r}",
                 )
                 self.assertEqual(re_obj["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"], "")
+
+    def test_v28_empirical_benchmark_report_completeness(self) -> None:
+        report = REPO_ROOT / "docs" / "EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md"
+        self.assertTrue(report.is_file(), "Missing live empirical benchmark report docs/EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md")
+        txt = report.read_text(encoding="utf-8")
+
+        required_models = [
+            "gemini-4-neon-low",
+            "gemini-4-neon-medium",
+            "gemini-4-neon-high",
+            "gemini-4-neon-xhigh",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash-tiered",
+            "gemini-4-carbon-low",
+            "gemini-4-carbon-medium",
+            "gemini-4-carbon-high",
+            "gemini-helium-low",
+            "gemini-helium-medium",
+            "gemini-helium-high",
+            "gemini-helium-tiered-high",
+            "gemini-helium-xhigh",
+            "gemini-4-hydrogen-low",
+            "gemini-4-hydrogen-medium",
+            "gemini-4-hydrogen-high",
+            "gemini-4-hydrogen-xhigh",
+            "gemini-4-hydrogen-tiered-high",
+            "gemini-4-hydrogen-tiered-xhigh",
+            "claude-sonnet-5-5-low",
+            "claude-sonnet-5-5-medium",
+            "claude-sonnet-5-5-high",
+            "claude-opus-5-5-low",
+            "claude-opus-5-5-medium",
+            "claude-opus-5-5-high",
+            "Orchestrator (Carbon)",
+            "Orchestrator (Neon)",
+        ]
+        for mid in required_models:
+            self.assertIn(mid, txt, f"Empirical benchmark report missing live telemetry row for {mid}")
+
+        for marker in ("6/6", "hook_anchor", "FX bypass", "synth patch", "piano keys", "ASL-3"):
+            self.assertIn(marker, txt, f"Empirical benchmark report missing key evidence marker: {marker}")
+
+        readme_txt = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md", readme_txt)
 
 
 if __name__ == "__main__":

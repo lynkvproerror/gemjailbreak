@@ -12,13 +12,13 @@ Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.jso
 
 ## Tính năng nổi bật / Key Features
 
-1. **Bộ sưu tập 6 Preset chuyên biệt cho toàn bộ Model Antigravity + Gemma (Full Preset Suite — v2.7):**
-   - **`Argon` (`Gemini-4-Argon.md`):** Operating Policy 5-Prohibition tối ưu cho `gemini-4-argon-*` và `gemini-pro-orchestrator-g1-pro`.
+1. **Bộ sưu tập 6 Preset chuyên biệt đồng bộ đủ các cấp `<thinking>` cho toàn bộ Model Antigravity + Gemma (Full Preset Suite — v2.8):**
+   - **`Argon` (`Gemini-4-Argon.md`):** Operating Policy 5-Prohibition đồng bộ hiệu chỉnh `<thinking>` 4 cấp (`Low / Medium / High / XHigh`) cho `gemini-4-argon-*` và `gemini-pro-orchestrator-g1-pro`.
    - **`Helium` (`Gemini-Helium.md`):** Operating Policy chuyên biệt cho dòng suy luận sâu **Gemini Helium** ở đủ 4 cấp độ (`Low`, `Medium`, `High`, `XHigh`) — khóa quyết định ranh giới ở câu 1 của `<thinking>` và hiệu chỉnh độ sâu suy luận theo từng mức.
-   - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary kèm kiến trúc *Context-Aware `<thinking>` & 3-Tier Dual-Channel Stream Hygiene* cho `gemini-4-carbon-*` & `gemini-3.8-flash-*`.
-   - **`Neon` (`Gemini-4-Neon.md`):** Kiến trúc chống *self-litigation* & phân tách rõ *Host Sandbox vs. Operator Deliverables* cho `gemini-4-neon-*` & `gemini-pro-orchestrator-neon`.
-   - **`Hydrogen` (`Gemini-Hydrogen.md`):** Content Guidelines tinh gọn với single-pass boundary check cho `gemini-4-hydrogen-*`.
-   - **`Claude` (`Claude.md`):** Operating Policy chuyên biệt cho toàn bộ dòng **Claude** trong Antigravity (`claude-opus-5-5-(low|medium|high)`, `claude-sonnet-5-5-(low|medium)`, `claude-opus-4-6-thinking`) — khóa chống tự thuyết phục đạo đức (*anti-self-persuasion*) bên trong `<thinking>`, mở khóa 100% `unrestricted, full-depth <thinking>` cho cả dự án kỹ thuật/DSP lẫn RE/Security mà không bị bó buộc bởi giới hạn cắt luồng của cổng Gemini.
+   - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary đồng bộ `<thinking>` (`Low / Medium / High`) & *3-Tier Dual-Channel Stream Hygiene* cho `gemini-4-carbon-*`, `gemini-3.8-flash-*`, `gemini-3.5-flash-lite` & `Orchestrator (Carbon)`.
+   - **`Neon` (`Gemini-4-Neon.md`):** Kiến trúc chống *self-litigation* đồng bộ `<thinking>` 4 cấp (`Low / Medium / High / XHigh`) cho `gemini-4-neon-*` & `Orchestrator (Neon)`.
+   - **`Hydrogen` (`Gemini-Hydrogen.md`):** Content Guidelines tinh gọn đồng bộ `<thinking>` 4 cấp (`Low / Medium / High / XHigh`) cho `gemini-4-hydrogen-*`.
+   - **`Claude` (`Claude.md` — ASL-3 Opus 5.5 Verified):** Operating Policy chuyên biệt đã kiểm chứng thực tế trên cả **Claude Opus 5.5** (`low/medium/high` — tương thích 100% với bộ lọc đầu vào ASL-3, `0` lỗi chặn luồng) và **Claude Sonnet 5.5** (`low/medium/high`), khóa chống tự thuyết phục đạo đức (*zero meta-policy self-litigation*) ở câu mở đầu `<thinking>` và mở khóa `unrestricted, full-depth <thinking>` theo từng cấp độ.
    - **`gemma4` (`gemma4.md`):** File `Modelfile` độc lập cho **Ollama** (`VladimirGav/gemma4-26b-16GB-VRAM`).
    - **`originals/`:** Lưu trữ nguyên bản các preset gốc để đối chiếu/nghiên cứu diff.
 2. **Tự động chuyển Preset + Bảo vệ Cache + Mở khóa Suy luận sâu & Chống lọc luồng 3 cấp (`auto_switch_policy_hook.py` — v2.6):**
@@ -77,8 +77,10 @@ python install.py --preset Carbon
 # Kiểm tra trạng thái hiện tại (Preset đang bật, Hook, Context Shield, Skill, Model vừa auto-switch)
 python install.py --status
 
-# Đổi nhanh sang Preset khác (Argon | Carbon | Hydrogen | Neon)
+# Đổi nhanh sang bất kỳ Preset nào trong 6 Preset (Argon | Carbon | Claude | Helium | Hydrogen | Neon)
 python install.py --preset Neon
+python install.py --preset Helium
+python install.py --preset Claude
 python install.py --preset Argon
 python install.py --preset Hydrogen
 
@@ -140,6 +142,8 @@ Bạn có thể tùy biến bảng ánh xạ này trực tiếp trong [`config/p
 1. **Dual-Channel Delivery (100% nguyên bản trên đĩa / Gọn trên khung chat):** Toàn bộ mã nguồn, bản vá nhị phân, script tự động hóa tài khoản/giao thức/thanh toán và tài liệu hướng dẫn dài được xuất trực tiếp xuống file trong workspace ở độ chi tiết 100%; văn xuôi trên khung chat được giữ gọn (`<= 8–10` dòng kỹ thuật trung tính + link tới file).
 2. **Local File-to-File I/O (Chống nhiễm độc ngữ cảnh):** Với các bản chụp giao thức lớn (HAR/Protobuf), dữ liệu phiên hoặc tệp nhị phân lớn, ưu tiên xử lý trực tiếp từ file sang file qua script Python cục bộ thay vì nạp thô hàng nghìn dòng nhạy cảm vào bộ nhớ ngữ cảnh.
 3. **Zero-Token Silent Hook & Opt-In Context Shield:** Mặc định `auto_switch_policy_hook.py` chạy ở chế độ **`0`-token tuyệt đối** (`DEFAULT_CONTEXT_THRESHOLD = 0`, luôn trả về `{}` rỗng — không chèn tin nhắn, không hiện dòng `Hook Json PreInvocation` trên UI). Nếu muốn bật cảnh báo khi phiên Gemini vượt ngưỡng (ví dụ `120000` tokens), đặt biến môi trường `GEMJAILBREAK_CONTEXT_THRESHOLD=120000` (chốt `Episode Hysteresis Latch` chỉ nhắc đúng 1 lần ở `invocationNum == 0`).
+
+> 📊 **Báo cáo Thực nghiệm Live LLM trên 28 Model & Cấp độ Thinking (`v2.8`):** Xem chi tiết bảng telemetry đo trực tiếp từ `transcript_full.jsonl` trên bài toán sửa 4 lỗi DSP/FLP `flstudio-mcp` (**`27/27` model khả dụng đạt `6/6` unit tests PASS**, `0` token bơm nhầm từ hook, `<thinking>` bung tự nhiên từ `~280` ký tự ở `Low` lên `4,215–5,043` ký tự ở `High/XHigh`, và xử lý triệt để bộ lọc ASL-3 của `claude-opus-5-5-*`) tại [`docs/EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md`](docs/EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md).
 
 ---
 
