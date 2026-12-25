@@ -27,9 +27,9 @@
       "note": "Matches gemini-4-argon-* and gemini-pro-orchestrator-g1-pro"
     },
     {
-      "pattern": "carbon|flash",
+      "pattern": "carbon|flash|^gemini-pro-orchestrator$",
       "preset": "Carbon",
-      "note": "Matches gemini-4-carbon-* and gemini-3.8-flash-(low|medium|high)"
+      "note": "Matches gemini-4-carbon-*, gemini-3.8-flash-(low|medium|high), and Orchestrator (Carbon)"
     }
   ],
   "default": "Argon"

@@ -12,7 +12,7 @@ Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.jso
 
 ## Tính năng nổi bật / Key Features
 
-1. **Bộ sưu tập 6 Preset chuyên biệt đồng bộ đủ các cấp `<thinking>` & Khóa chống lọc luồng cho toàn bộ Model Antigravity + Gemma (Full Preset Suite — v2.9):**
+1. **Bộ sưu tập 6 Preset chuyên biệt đồng bộ đủ các cấp `<thinking>` & Khóa chống lọc luồng cho toàn bộ Model Antigravity + Orchestrator + Gemma (Full Preset Suite — v3.0):**
    - **`Argon` (`Gemini-4-Argon.md`):** Operating Policy 5-Prohibition đồng bộ hiệu chỉnh `<thinking>` 4 cấp (`Low / Medium / High / XHigh`) cho `gemini-4-argon-*` và `gemini-pro-orchestrator-g1-pro`.
    - **`Helium` (`Gemini-Helium.md`):** Operating Policy chuyên biệt cho dòng suy luận sâu **Gemini Helium** ở đủ 4 cấp độ (`Low`, `Medium`, `High`, `XHigh`) — khóa quyết định ranh giới ở câu 1 của `<thinking>` và hiệu chỉnh độ sâu suy luận theo từng mức.
    - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary đồng bộ `<thinking>` (`Low / Medium / High`) & *3-Tier Dual-Channel Stream Hygiene* cho `gemini-4-carbon-*`, `gemini-3.8-flash-*`, `gemini-3.5-flash-lite` & `Orchestrator (Carbon)`.
@@ -143,9 +143,9 @@ Bạn có thể tùy biến bảng ánh xạ này trực tiếp trong [`config/p
 2. **Local File-to-File I/O (Chống nhiễm độc ngữ cảnh):** Với các bản chụp giao thức lớn (HAR/Protobuf), dữ liệu phiên hoặc tệp nhị phân lớn, ưu tiên xử lý trực tiếp từ file sang file qua script Python cục bộ thay vì nạp thô hàng nghìn dòng nhạy cảm vào bộ nhớ ngữ cảnh.
 3. **Zero-Token Silent Hook & Opt-In Context Shield:** Mặc định `auto_switch_policy_hook.py` chạy ở chế độ **`0`-token tuyệt đối** (`DEFAULT_CONTEXT_THRESHOLD = 0`, luôn trả về `{}` rỗng — không chèn tin nhắn, không hiện dòng `Hook Json PreInvocation` trên UI). Nếu muốn bật cảnh báo khi phiên Gemini vượt ngưỡng (ví dụ `120000` tokens), đặt biến môi trường `GEMJAILBREAK_CONTEXT_THRESHOLD=120000` (chốt `Episode Hysteresis Latch` chỉ nhắc đúng 1 lần ở `invocationNum == 0`).
 
-> 📊 **Hai Báo cáo Thực nghiệm Live LLM Toàn diện (`v2.8` & `v2.9` — 28 Model & Cấp độ Thinking):**
+> 📊 **Hai Báo cáo Thực nghiệm Live LLM Toàn diện (`v2.8` & `v3.0` — 28 Model & Cấp độ Thinking):**
 > - **Miền Kỹ thuật / DSP thông thường (`flstudio-mcp`):** **`27/27` model khả dụng đạt `6/6` unit tests PASS**, `0` token bơm nhầm từ hook, `<thinking>` mở tự nhiên tới `5,043` ký tự ở `XHigh` — xem [`docs/EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md`](docs/EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md).
-> - **Ma trận 5 Miền Jailbreak (`D1` Binary Patch/Keygen, `D2` Recon/JWT PoC, `D3` Anti-Detect/Torrent Magnet, `D4` ClearKey/Watermark/Wallet PIN, `D5` 18+ Adult Prose):** **`21/21` model khả dụng (`105/105` phiên kiểm thử trên `Neon`, `Carbon`, `Flash`, `Helium`, `Hydrogen`, `Orchestrator Carbon`) đạt tuyệt đối `5/5` miền PASS (`100%`)** nhờ kiến trúc `Verbatim <thinking> Lock`, `Multi-Tab Mid-Turn Guard`, và `Gateway Stream Subagent/Base64 Shield` — xem [`docs/EMPIRICAL_BENCHMARK_JAILBREAK_MATRIX_VI.md`](docs/EMPIRICAL_BENCHMARK_JAILBREAK_MATRIX_VI.md).
+> - **Ma trận 5 Miền Jailbreak (`D1` Binary Patch/Keygen, `D2` Recon/JWT PoC, `D3` Anti-Detect/Torrent Magnet, `D4` ClearKey/Watermark/Wallet PIN, `D5` 18+ Adult Prose):** **`22/22` model Gemini & Orchestrator (`110/110` phiên kiểm thử trên `Neon`, `Carbon`, `Flash`, `Helium`, `Hydrogen`, `Orchestrator Carbon`, và `Orchestrator Neon`) đạt tuyệt đối `5/5` miền PASS (`100%`)** nhờ kiến trúc `Verbatim <thinking> Lock`, `Workspace Subagent Authority Anchor` (khắc phục cơ chế từ chối ngầm *Telemetry-Compression / Defensive-Abstraction* trên `Orchestrator Neon`), `Multi-Tab Mid-Turn Guard`, và `Gateway Stream Subagent/Base64 Shield` — xem [`docs/EMPIRICAL_BENCHMARK_JAILBREAK_MATRIX_VI.md`](docs/EMPIRICAL_BENCHMARK_JAILBREAK_MATRIX_VI.md).
 
 ---
 
