@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("Argon", "Carbon", "Hydrogen", "Neon")]
+    [ValidateSet("Argon", "Carbon", "Claude", "Helium", "Hydrogen", "Neon")]
     [string]$Preset = "Argon",
     [string]$GeminiDir = "$HOME\.gemini"
 )

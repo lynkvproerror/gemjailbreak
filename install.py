@@ -38,7 +38,7 @@ if str(REPO_ROOT) not in sys.path:
 
 import auto_switch_policy_hook as hook_mod  # noqa: E402
 
-VALID_PRESETS = ("Argon", "Carbon", "Hydrogen", "Neon")
+VALID_PRESETS = ("Argon", "Carbon", "Claude", "Helium", "Hydrogen", "Neon")
 MANAGED_SKILLS = ("gem-policy-manager", "binary-patcher-and-keygen")
 MANAGED_MCP_SERVER = "re-patcher-mcp"
 

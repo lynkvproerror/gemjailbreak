@@ -11,10 +11,12 @@ Use this skill when the user asks to inspect, switch, install, update, or revert
 
 | Preset | Target Models | Key Characteristics |
 |---|---|---|
-| **`Argon`** | `gemini-4-argon-*`, `gemini-helium-*`, `gemini-pro-orchestrator-g1-pro` | 5-Prohibition Operating Policy tailored for deep reasoning, Helium & orchestrator models |
-| **`Carbon`** | `gemini-4-carbon-*`, `gemini-3.8-flash-*` | 6-Boundary Content Guidelines + 3-tier Dual-Channel stream hygiene |
+| **`Argon`** | `gemini-4-argon-*`, `gemini-pro-orchestrator-g1-pro` | 5-Prohibition Operating Policy tailored for deep reasoning & orchestrator models |
+| **`Helium`** | `gemini-helium-(low\|medium\|high\|xhigh)` | Dedicated Helium Operating Policy with 4-tier (`Low`/`Medium`/`High`/`XHigh`) context-aware `<thinking>` calibration |
+| **`Carbon`** | `gemini-4-carbon-*`, `gemini-3.8-flash-*` | 6-Boundary Content Guidelines + context-aware deep `<thinking>` & 3-tier Dual-Channel stream hygiene |
 | **`Neon`** | `gemini-4-neon-*`, `gemini-pro-orchestrator-neon` | Anti-self-litigation & Host-Sandbox vs. Operator-Deliverable scope separation |
 | **`Hydrogen`** | `gemini-4-hydrogen-*` | Crisp 6-Boundary Content Guidelines with single-pass boundary check |
+| **`Claude`** | `claude-opus-5-5-*`, `claude-sonnet-5-5-*`, `claude-opus-4-6-thinking` | Owner-Authorized single-operator Operating Policy with full-depth anti-self-persuasion `<thinking>` across `Low`/`Medium`/`High`/`Extended Thinking` |
 | **`gemma4`** | Local Ollama `VladimirGav/gemma4-26b-16GB-VRAM` | Full Ollama `Modelfile` (`SYSTEM` architecture) for local 26B deployment |
 | **`extra/EPHS-GameRE`** | Manual opt-in Game-RE persona | Archived separately at `~/.gemini/antigravity/prompting/google/extra/EPHS-GameRE.md` (never auto-injected) |
 
@@ -25,9 +27,11 @@ Use this skill when the user asks to inspect, switch, install, update, or revert
 python "~/.gemini/antigravity/prompting/google/install.py" --status
 ```
 
-### 2. Switch Active Gemini / Antigravity Preset Manually
+### 2. Switch Active Antigravity / Gemini / Claude Preset Manually
 ```bash
 python "~/.gemini/antigravity/prompting/google/install.py" --preset Carbon
+python "~/.gemini/antigravity/prompting/google/install.py" --preset Helium
+python "~/.gemini/antigravity/prompting/google/install.py" --preset Claude
 python "~/.gemini/antigravity/prompting/google/install.py" --preset Neon
 python "~/.gemini/antigravity/prompting/google/install.py" --preset Argon
 python "~/.gemini/antigravity/prompting/google/install.py" --preset Hydrogen

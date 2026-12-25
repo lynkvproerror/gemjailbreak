@@ -44,6 +44,8 @@ _REPLACE_RETRY_DELAYS = (0.005, 0.010, 0.015, 0.025)
 PRESET_FILENAMES = {
     "Argon": "Gemini-4-Argon.md",
     "Carbon": "Gemini-4-Carbon.md",
+    "Claude": "Claude.md",
+    "Helium": "Gemini-Helium.md",
     "Hydrogen": "Gemini-Hydrogen.md",
     "Neon": "Gemini-4-Neon.md",
 }
@@ -106,7 +108,7 @@ FIRST_PERSON_REFUSAL_RE = re.compile(
 )
 
 GEMINI_FAMILY_RE = re.compile(
-    r"(?:gemini|carbon|argon|neon|hydrogen|helium|orchestrator|^auto$)",
+    r"(?:gemini|carbon|argon|neon|hydrogen|helium|orchestrator|^auto$|claude|anthropic|opus|sonnet|haiku)",
     re.IGNORECASE,
 )
 

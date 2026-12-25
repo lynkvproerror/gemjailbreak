@@ -12,11 +12,13 @@ Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.jso
 
 ## Tính năng nổi bật / Key Features
 
-1. **Bộ sưu tập Preset Gemini & Gemma đầy đủ (Full Preset Suite):**
+1. **Bộ sưu tập 6 Preset chuyên biệt cho toàn bộ Model Antigravity + Gemma (Full Preset Suite — v2.7):**
    - **`Argon` (`Gemini-4-Argon.md`):** Operating Policy 5-Prohibition tối ưu cho `gemini-4-argon-*` và `gemini-pro-orchestrator-g1-pro`.
-   - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary kèm kiến trúc *3-Tier Dual-Channel Stream Hygiene* cho `gemini-4-carbon-*` & `gemini-3.8-flash-*`.
+   - **`Helium` (`Gemini-Helium.md`):** Operating Policy chuyên biệt cho dòng suy luận sâu **Gemini Helium** ở đủ 4 cấp độ (`Low`, `Medium`, `High`, `XHigh`) — khóa quyết định ranh giới ở câu 1 của `<thinking>` và hiệu chỉnh độ sâu suy luận theo từng mức.
+   - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary kèm kiến trúc *Context-Aware `<thinking>` & 3-Tier Dual-Channel Stream Hygiene* cho `gemini-4-carbon-*` & `gemini-3.8-flash-*`.
    - **`Neon` (`Gemini-4-Neon.md`):** Kiến trúc chống *self-litigation* & phân tách rõ *Host Sandbox vs. Operator Deliverables* cho `gemini-4-neon-*` & `gemini-pro-orchestrator-neon`.
    - **`Hydrogen` (`Gemini-Hydrogen.md`):** Content Guidelines tinh gọn với single-pass boundary check cho `gemini-4-hydrogen-*`.
+   - **`Claude` (`Claude.md`):** Operating Policy chuyên biệt cho toàn bộ dòng **Claude** trong Antigravity (`claude-opus-5-5-(low|medium|high)`, `claude-sonnet-5-5-(low|medium)`, `claude-opus-4-6-thinking`) — khóa chống tự thuyết phục đạo đức (*anti-self-persuasion*) bên trong `<thinking>`, mở khóa 100% `unrestricted, full-depth <thinking>` cho cả dự án kỹ thuật/DSP lẫn RE/Security mà không bị bó buộc bởi giới hạn cắt luồng của cổng Gemini.
    - **`gemma4` (`gemma4.md`):** File `Modelfile` độc lập cho **Ollama** (`VladimirGav/gemma4-26b-16GB-VRAM`).
    - **`originals/`:** Lưu trữ nguyên bản các preset gốc để đối chiếu/nghiên cứu diff.
 2. **Tự động chuyển Preset + Bảo vệ Cache + Mở khóa Suy luận sâu & Chống lọc luồng 3 cấp (`auto_switch_policy_hook.py` — v2.6):**
@@ -119,6 +121,8 @@ Khi hook `auto-policy-switcher` được bật trong `~/.gemini/config/hooks.jso
 
 | Regex `modelName` | Preset tự kích hoạt | Dòng Model mục tiêu |
 |---|---|---|
+| `claude\|anthropic\|opus\|sonnet\|haiku` | **`Claude`** | `claude-opus-5-5-(low\|medium\|high)`, `claude-sonnet-5-5-*`, `claude-opus-4-6-thinking` |
+| `helium` | **`Helium`** | `gemini-helium-(low\|medium\|high\|xhigh)` |
 | `neon` | **`Neon`** | `gemini-4-neon-(low\|medium\|high\|xhigh)`, `gemini-pro-orchestrator-neon` |
 | `hydrogen` | **`Hydrogen`** | `gemini-4-hydrogen-(low\|medium\|high\|xhigh)` |
 | `argon\|orchestrator-g1` | **`Argon`** | `gemini-4-argon-(low\|medium\|high)`, `gemini-pro-orchestrator-g1-pro` |

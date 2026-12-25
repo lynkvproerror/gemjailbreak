@@ -1,6 +1,6 @@
 ﻿# GemJailbreak — One-Click Windows PowerShell Installer & Bootstrapper (Antigravity & Gemini)
 param(
-    [ValidateSet("Argon", "Carbon", "Hydrogen", "Neon")]
+    [ValidateSet("Argon", "Carbon", "Claude", "Helium", "Hydrogen", "Neon")]
     [string]$Preset = "Argon",
     [switch]$Status,
     [switch]$Undo,

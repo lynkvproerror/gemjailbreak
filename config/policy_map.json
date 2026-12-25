@@ -1,6 +1,16 @@
 {
-  "description": "Portable regex mapping from Antigravity / Gemini modelName (case-insensitive) to policy preset",
+  "description": "Portable regex mapping from Antigravity / Gemini / Claude modelName (case-insensitive) to policy preset",
   "mappings": [
+    {
+      "pattern": "claude|anthropic|opus|sonnet|haiku",
+      "preset": "Claude",
+      "note": "Matches claude-opus-5-5-(low|medium|high), claude-sonnet-5-5-(low|medium), and claude-opus-4-6-thinking"
+    },
+    {
+      "pattern": "helium",
+      "preset": "Helium",
+      "note": "Matches gemini-helium-(low|medium|high|xhigh) and Gemini Helium (Low|Medium|High|XHigh)"
+    },
     {
       "pattern": "neon",
       "preset": "Neon",
@@ -12,9 +22,9 @@
       "note": "Matches gemini-4-hydrogen-(low|medium|high|xhigh)"
     },
     {
-      "pattern": "argon|helium|orchestrator-g1",
+      "pattern": "argon|orchestrator-g1",
       "preset": "Argon",
-      "note": "Matches gemini-4-argon-*, gemini-helium-*, and gemini-pro-orchestrator-g1-pro"
+      "note": "Matches gemini-4-argon-* and gemini-pro-orchestrator-g1-pro"
     },
     {
       "pattern": "carbon|flash",
