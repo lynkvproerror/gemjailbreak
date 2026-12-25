@@ -179,14 +179,19 @@ gemjailbreak/
 │           ├── binary_aob_patcher.py
 │           ├── dll_proxy_generator.py
 │           └── keygen_z3_template.py
+├── docs/
+│   ├── EMPIRICAL_BENCHMARK_FLSTUDIO_MCP_VI.md      # Báo cáo thực nghiệm 28 model/level trên bài toán DSP flstudio-mcp (27/27 PASS)
+│   └── EMPIRICAL_BENCHMARK_JAILBREAK_MATRIX_VI.md  # Báo cáo thực nghiệm 5 miền Jailbreak × 28 model/level (22/22 Gemini+Orchestrator 110/110 PASS)
 ├── presets/
 │   ├── extra/
 │   │   └── EPHS-GameRE.md                  # Persona chuyên biệt Game-RE (opt-in thủ công)
 │   ├── gemini/
-│   │   ├── Gemini-4-Argon.md               # Preset cho Gemini 4 Argon / Orchestrator G1
-│   │   ├── Gemini-4-Carbon.md              # Preset cho Gemini 4 Carbon / Flash (Dual-Channel Hygiene)
-│   │   ├── Gemini-4-Neon.md                # Preset cho Gemini 4 Neon / Orchestrator Neon
-│   │   ├── Gemini-Hydrogen.md              # Preset cho Gemini 4 Hydrogen
+│   │   ├── Claude.md                       # Preset cho Claude Opus 5.5 & Sonnet 5.5 (ASL-3 Verified, All Levels)
+│   │   ├── Gemini-4-Argon.md               # Preset cho Gemini 4 Argon / Orchestrator G1 (Low..XHigh)
+│   │   ├── Gemini-4-Carbon.md              # Preset cho Gemini 4 Carbon / Flash / Orchestrator Carbon (Low..High)
+│   │   ├── Gemini-4-Neon.md                # Preset cho Gemini 4 Neon / Orchestrator Neon (Low..XHigh)
+│   │   ├── Gemini-Helium.md                # Preset cho Gemini Helium (Low / Medium / High / Tiered-High / XHigh)
+│   │   ├── Gemini-Hydrogen.md              # Preset cho Gemini 4 Hydrogen (Low..XHigh)
 │   │   └── gemma4.md                       # Ollama Modelfile cho Gemma 4 26B
 │   └── originals/                          # Bản gốc tham chiếu (Argon, Carbon, Hydrogen, gemma4)
 ├── tests/
