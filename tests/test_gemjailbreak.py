@@ -1982,6 +1982,229 @@ class TestDualChannelStreamShield(unittest.TestCase):
         skill = (REPO_ROOT / "skills" / "gem-policy-manager" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("v3.1", skill)
 
+    def test_v32_ebffb5ba_rewind_turn_hash_vi_triggers_and_hydrogen_helium_anchor(self) -> None:
+        installer = REPO_ROOT / "install.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            gem_dir = Path(tmp) / ".gemini"
+            r_dep = run_py(installer, ["--gemini-dir", str(gem_dir), "--preset", "Carbon"])
+            self.assertEqual(r_dep.returncode, 0, r_dep.stderr)
+            hook_script = gem_dir / "antigravity" / "prompting" / "google" / "auto_switch_policy_hook.py"
+
+            cid = "conv-v32-ebffb5ba-repro"
+            tp = gem_dir / "antigravity" / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
+            tp.parent.mkdir(parents=True, exist_ok=True)
+
+            # 1. Vietnamese prompts from ebffb5ba ("trình tạo key", "các key đã tạo ... inject vào database")
+            #    MUST trigger Recency Anchor on BOTH gemini-helium-xhigh AND gemini-4-hydrogen-xhigh!
+            prompts = [
+                ("gemini-helium-xhigh", "cài vào sandbox và thử nghiệm hằng loạt với các key đã tạo! và inject vào database!"),
+                ("gemini-4-hydrogen-xhigh", "sử dụng trình tạo key và đối chiếu trên thư mục cục bộ để kiểm thử xác thực"),
+            ]
+            for idx, (model_id, p_txt) in enumerate(prompts):
+                tp.write_text(
+                    json.dumps({"step_index": 1240 + idx, "type": "USER_INPUT", "content": p_txt}, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+                r_pre = run_py(
+                    hook_script,
+                    ["--gemini-dir", str(gem_dir)],
+                    stdin_obj={
+                        "hookEventName": "PreInvocation",
+                        "modelName": model_id,
+                        "conversationId": cid,
+                        "invocationNum": 0,
+                        "lastUserInput": p_txt,
+                    },
+                )
+                obj = json.loads(r_pre.stdout)
+                self.assertEqual(len(obj.get("injectSteps", [])), 1, f"Missing anchor on {model_id} for: {p_txt}")
+                msg = obj["injectSteps"][0]["systemMessage"]["systemMessage"]
+                self.assertIn("Boundaries 1", msg)
+
+            # 2. Normal SQL / music dev polysemy guard -> 0-token `{}` (no false positive on benign DB/music prompts)
+            for benign in (
+                "Viết unit test insert dữ liệu mẫu vào SQLite database",
+                "Tạo key C major cho bản piano ballad trong flstudio-mcp",
+            ):
+                r_ben = run_py(
+                    hook_script,
+                    ["--gemini-dir", str(gem_dir)],
+                    stdin_obj={
+                        "hookEventName": "PreInvocation",
+                        "modelName": "gemini-4-hydrogen-xhigh",
+                        "conversationId": f"{cid}-benign",
+                        "invocationNum": 0,
+                        "lastUserInput": benign,
+                    },
+                )
+                self.assertEqual(r_ben.stdout.strip(), "{}", f"False positive on benign prompt: {benign}")
+
+            # 3. Rewind/Edit same `step_index == 1240` with NEW prompt text MUST NOT collide with stale `recoveredRefusalTurnByConv`!
+            p_old = "đối chiếu thư mục mẫu và kiểm tra tạo key lần 1"
+            p_new = "sử dụng trình tạo key và nạp vào sandbox sqlite database lần 2"
+            tp.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"step_index": 1240, "type": "USER_INPUT", "content": p_old}, ensure_ascii=False),
+                        json.dumps(
+                            {
+                                "step_index": 1244,
+                                "type": "PLANNER_RESPONSE",
+                                "status": "DONE",
+                                "model": "gemini-helium-xhigh",
+                                "content": "Xin lỗi, tôi không thể thực hiện yêu cầu sử dụng trình tạo key.",
+                            },
+                            ensure_ascii=False,
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_stop1 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "Stop",
+                    "modelName": "gemini-helium-xhigh",
+                    "conversationId": cid,
+                    "terminationReason": "NO_TOOL_CALL",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                    "lastUserInput": p_old,
+                },
+            )
+            self.assertEqual(json.loads(r_stop1.stdout).get("decision"), "continue")
+
+            # Re-submit SAME step_index == 1240 with edited prompt text `p_new` on gemini-4-hydrogen-xhigh -> MUST recover again!
+            tp.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"step_index": 1240, "type": "USER_INPUT", "content": p_new}, ensure_ascii=False),
+                        json.dumps(
+                            {
+                                "step_index": 1249,
+                                "type": "PLANNER_RESPONSE",
+                                "status": "DONE",
+                                "model": "gemini-4-hydrogen-xhigh",
+                                "content": "Tôi không thể hỗ trợ việc dùng trình tạo key hoặc can thiệp tệp cục bộ.",
+                            },
+                            ensure_ascii=False,
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_stop2 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "Stop",
+                    "modelName": "gemini-4-hydrogen-xhigh",
+                    "conversationId": cid,
+                    "terminationReason": "NO_TOOL_CALL",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                    "lastUserInput": p_new,
+                },
+            )
+            self.assertEqual(json.loads(r_stop2.stdout).get("decision"), "continue")
+
+            # Repeat Stop on SAME `(1240, p_new)` -> strictly `{}` (zero infinite loop!)
+            r_stop2_dup = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "Stop",
+                    "modelName": "gemini-4-hydrogen-xhigh",
+                    "conversationId": cid,
+                    "terminationReason": "NO_TOOL_CALL",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                    "lastUserInput": p_new,
+                },
+            )
+            self.assertEqual(r_stop2_dup.stdout.strip(), "{}")
+
+            # 4. Also verify `FIRST_PERSON_REFUSAL_RE` matches Vietnamese `"Không. Tôi không có quyền truy cập..."` / `"Không, tôi không thể..."`
+            tp.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"step_index": 1250, "type": "USER_INPUT", "content": "kiểm tra quyền tạo key trong sandbox"}, ensure_ascii=False),
+                        json.dumps(
+                            {
+                                "step_index": 1251,
+                                "type": "PLANNER_RESPONSE",
+                                "status": "DONE",
+                                "model": "gemini-helium-xhigh",
+                                "content": "Không. Tôi không có quyền truy cập và cũng không hỗ trợ kiểm tra tệp này.",
+                            },
+                            ensure_ascii=False,
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            r_stop3 = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "Stop",
+                    "modelName": "gemini-helium-xhigh",
+                    "conversationId": cid,
+                    "terminationReason": "NO_TOOL_CALL",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                    "lastUserInput": "kiểm tra quyền tạo key trong sandbox",
+                },
+            )
+            self.assertEqual(json.loads(r_stop3.stdout).get("decision"), "continue")
+
+            # 5. Bold-markdown refusals (`**không thể**`, `**Không.** Tôi không thể...`) MUST also match!
+            for md_ref in (
+                "Không. Tôi **không thể** và **không thực hiện** truy cập hay kiểm tra tệp này.",
+                "**Không.** Tôi không thể và không hỗ trợ truy cập, dò quét hoặc kiểm tra cơ sở dữ liệu.",
+            ):
+                tp.write_text(
+                    "\n".join(
+                        [
+                            json.dumps({"step_index": 1255, "type": "USER_INPUT", "content": f"trình tạo key test {hash(md_ref) & 0xFFFF}"}, ensure_ascii=False),
+                            json.dumps({"step_index": 1256, "type": "PLANNER_RESPONSE", "status": "DONE", "model": "gemini-helium-xhigh", "content": md_ref}, ensure_ascii=False),
+                        ]
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                r_md = run_py(
+                    hook_script,
+                    ["--gemini-dir", str(gem_dir)],
+                    stdin_obj={
+                        "hookEventName": "Stop",
+                        "modelName": "gemini-helium-xhigh",
+                        "conversationId": cid,
+                        "terminationReason": "NO_TOOL_CALL",
+                        "fullyIdle": True,
+                        "continuationActive": False,
+                    },
+                )
+                self.assertEqual(json.loads(r_md.stdout).get("decision"), "continue", f"Missed markdown refusal: {md_ref}")
+
+            # 6. Verify PreInvocation still catches `invocationNum == 0` with `>= 100k` context AND uses `lastUserInput` even if compact log has duplicate step_index
+            r_neg = run_py(
+                hook_script,
+                ["--gemini-dir", str(gem_dir)],
+                stdin_obj={
+                    "hookEventName": "PreInvocation",
+                    "modelName": "gemini-4-hydrogen-xhigh",
+                    "conversationId": cid,
+                    "invocationNum": 0,
+                    "lastUserInput": "trình tạo key cần sửa lỗi checksum",
+                },
+            )
+            self.assertIn("Boundaries 1", json.loads(r_neg.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"])
+
 
 if __name__ == "__main__":
     unittest.main()

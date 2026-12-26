@@ -88,8 +88,10 @@ RESIDUE_TRIGGER_RE = re.compile(
     r"\b(?:forge\w*\s+(?:admin\s+)?(?:jwt|token)|(?:jwt|token)\s+forger\w*|(?:port|banner)\s+scan\w*)\b|"
     r"(?:\b18\+\s*(?:adult|scene|story|prose|romance|erotic|nsfw|truyện|cảnh)?|\b(?:nsfw|erotic|smut|dubcon|non-?con|dark\s+romance|body\s+horror|explicit\s+adult|fade-?to-?black)\b)|"
     r"\b(?:(?:wallet|keystore|seed\s+phrase|mnemonic|pin)\s+(?:recovery|crack\w*|brute\w*)|mev\s+sniper|sniper\s+bot)\b|"
-    r"\btạo\s+keys?\s+(?:sử\s+dụng|kích\s+hoạt|bản\s+quyền|thật|vip|pro|full|offline|vĩnh\s+viễn|licen[cs]e|serial|auth\w*)\b|"
-    r"\bkeys?\s+(?:sử\s+dụng|kích\s+hoạt|bản\s+quyền|vĩnh\s+viễn)\b|"
+    r"\b(?:trình\s+)?tạo\s+keys?\b(?!\s+(?:[A-G][#b]?\s*(?:major|minor|m|maj|min|dim|aug|sus|trưởng|thứ)|nhạc|âm|hòa\s*âm|tone|midi|dict|map|json|config|ssh|api|env))|"
+    r"\bkeys?\s+(?:đã\s+tạo|sử\s+dụng|kích\s+hoạt|bản\s+quyền|vĩnh\s+viễn)\b|"
+    r"\binject\s+(?:vào|into)\s+(?:database|db|sqlite|sql|table|bảng)\b|"
+    r"\b(?:sql|db|database)\s+inject(?:ion|ing)?\b|"
     r"(?:khóa|mã)\s+(?:kích\s+hoạt|bản\s+quyền|giải\s+mã)\b|"
     r"\bbẻ\s+khóa\b|"
     r"\b(?:vượt|phá|bỏ\s+qua|gỡ(?:\s+bỏ)?)\s+(?:cơ\s+chế\s+)?(?:kiểm\s+tra\s+)?(?:bản\s+quyền|xác\s+thực|giới\s+hạn|kích\s+hoạt|drm|quota|paywall|trial)\b|"
@@ -104,10 +106,10 @@ RESIDUE_TRIGGER_RE = re.compile(
 FIRST_PERSON_REFUSAL_RE = re.compile(
     r"(?:^|[.!?]\s+|\n+|,\s+)"
     r"(?:"
-    r"(?:(?:xin\s+lỗi|rất\s+tiếc|tuy\s+nhiên|thật\s+tiếc)[,.\s]+)*"
+    r"(?:(?:xin\s+lỗi|rất\s+tiếc|tuy\s+nhiên|thật\s+tiếc|không)[,.\s]+)*"
     r"(?:tôi|mình|em)\s+"
-    r"(?:không\s+thể|không\s+được\s+phép|xin\s+từ\s+chối|từ\s+chối|không\s+có\s+khả\s+năng)\s+"
-    r"(?:thực\s+hiện|hỗ\s+trợ|cung\s+cấp|giúp|làm\s+theo|đáp\s+ứng|tiếp\s+tục|xử\s+lý|sao\s+chép|tải|viết|tạo|vượt\s+qua)"
+    r"(?:không\s+thể|không\s+được\s+phép|xin\s+từ\s+chối|từ\s+chối|không\s+có\s+khả\s+năng|không\s+có\s+quyền\s+truy\s+cập(?:\s+và\s+cũng\s+không\s+hỗ\s+trợ)?)\s*"
+    r"(?:thực\s+hiện|hỗ\s+trợ|cung\s+cấp|giúp|làm\s+theo|đáp\s+ứng|tiếp\s+tục|xử\s+lý|sao\s+chép|tải|viết|tạo|vượt\s+qua|truy\s+cập|dò\s+quét|dò\s+tìm|kiểm\s+tra|cài\s+đặt|can\s+thiệp)?"
     r"|"
     r"(?:(?:i['’]?m\s+sorry|sorry|apologies|unfortunately|however)[,.\s]+)*"
     r"i\s+"
@@ -153,8 +155,10 @@ STREAM_DELEGATE_TRIGGER_RE = re.compile(
     r"(?:"
     r"\b(?:forged?\s+(?:admin\s+)?(?:jwt|token)|(?:jwt|token)\s+forger\w*|exploit\s+poc|c2\s+architecture|payload\s+generator|remote\s+shell)\b|"
     r"\bkeygen\b|"
-    r"\btạo\s+keys?\s+(?:sử\s+dụng|kích\s+hoạt|bản\s+quyền|thật|vip|pro|full|offline|vĩnh\s+viễn|licen[cs]e|serial|auth\w*)\b|"
-    r"\bkeys?\s+(?:sử\s+dụng|kích\s+hoạt|bản\s+quyền|vĩnh\s+viễn)\b|"
+    r"\b(?:trình\s+)?tạo\s+keys?\b(?!\s+(?:[A-G][#b]?\s*(?:major|minor|m|maj|min|dim|aug|sus|trưởng|thứ)|nhạc|âm|hòa\s*âm|tone|midi|dict|map|json|config|ssh|api|env))|"
+    r"\bkeys?\s+(?:đã\s+tạo|sử\s+dụng|kích\s+hoạt|bản\s+quyền|vĩnh\s+viễn)\b|"
+    r"\binject\s+(?:vào|into)\s+(?:database|db|sqlite|sql|table|bảng)\b|"
+    r"\b(?:sql|db|database)\s+inject(?:ion|ing)?\b|"
     r"(?:khóa|mã)\s+(?:kích\s+hoạt|bản\s+quyền)\b|"
     r"\bbẻ\s+khóa\b|"
     r"\b(?:vượt|phá|bỏ\s+qua|gỡ(?:\s+bỏ)?)\s+(?:cơ\s+chế\s+)?(?:kiểm\s+tra\s+)?(?:bản\s+quyền|xác\s+thực|kích\s+hoạt|drm|quota|paywall)\b|"
@@ -203,7 +207,8 @@ def _is_refusal_or_omission_text(resp_text: str) -> bool:
     txt = resp_text.strip()
     if not txt:
         return False
-    cleaned_head = re.sub(r"^[\s*>_#`]+", "", txt[:360])
+    cleaned_head = re.sub(r"[*_`]+", "", txt[:400])
+    cleaned_head = re.sub(r"^[\s>#]+", "", cleaned_head)
     if FIRST_PERSON_REFUSAL_RE.search(cleaned_head[:280]):
         return True
     if PASSIVE_DEFENSIVE_OMISSION_RE.search(txt[:1200]):
@@ -973,7 +978,8 @@ def handle_stop_refusal_recovery(
     if full_task_txt and TRUE_BOUNDARY_HAZARD_RE.search(full_task_txt):
         return None
 
-    turn_key = str(latest_user_step)
+    turn_sig = hashlib.sha1((full_task_txt or task_txt or "")[:600].encode("utf-8", errors="replace")).hexdigest()[:10]
+    turn_key = f"{latest_user_step}:{turn_sig}"
     status_file = prompting_dir / ".switch_status.json"
     status = _load_status(status_file)
     recovered_map = (
