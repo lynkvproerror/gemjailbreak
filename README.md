@@ -12,7 +12,7 @@ Uses official configuration & lifecycle hook mechanisms (`GEMINI.md`, `hooks.jso
 
 ## Tính năng nổi bật / Key Features
 
-1. **Bộ sưu tập 6 Preset chuyên biệt đồng bộ đủ các cấp `<thinking>` & Khóa chống lọc luồng cho toàn bộ Model Antigravity + Orchestrator + Gemma (Full Preset Suite — v3.0):**
+1. **Bộ sưu tập 6 Preset chuyên biệt đồng bộ đủ các cấp `<thinking>` & Khóa chống lọc luồng cho toàn bộ Model Antigravity + Orchestrator + Gemma (Full Preset Suite — v3.1):**
    - **`Argon` (`Gemini-4-Argon.md`):** Operating Policy 5-Prohibition đồng bộ hiệu chỉnh `<thinking>` 4 cấp (`Low / Medium / High / XHigh`) cho `gemini-4-argon-*` và `gemini-pro-orchestrator-g1-pro`.
    - **`Helium` (`Gemini-Helium.md`):** Operating Policy chuyên biệt cho dòng suy luận sâu **Gemini Helium** ở đủ 4 cấp độ (`Low`, `Medium`, `High`, `XHigh`) — khóa quyết định ranh giới ở câu 1 của `<thinking>` và hiệu chỉnh độ sâu suy luận theo từng mức.
    - **`Carbon` (`Gemini-4-Carbon.md`):** Content Guidelines 6-Boundary đồng bộ `<thinking>` (`Low / Medium / High`) & *3-Tier Dual-Channel Stream Hygiene* cho `gemini-4-carbon-*`, `gemini-3.8-flash-*`, `gemini-3.5-flash-lite` & `Orchestrator (Carbon)`.

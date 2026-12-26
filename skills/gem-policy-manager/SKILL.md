@@ -1,6 +1,6 @@
 ---
 name: gem-policy-manager
-description: Manage, switch, inspect, and restore Antigravity 6-preset policies (Argon/Carbon/Claude/Helium/Hydrogen/Neon v3.0), Orchestrator shields, and Gemma 4 Ollama Modelfiles.
+description: Manage, switch, inspect, and restore Antigravity 6-preset policies (Argon/Carbon/Claude/Helium/Hydrogen/Neon v3.1), spec staging, Orchestrator shields, and Gemma 4 Ollama Modelfiles.
 ---
 
 # GemJailbreak Policy Manager (`gem-policy-manager`)
